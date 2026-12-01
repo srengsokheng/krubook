@@ -75,4 +75,23 @@ describe('grading setup per course', () => {
     expect(off.body.check).toMatchObject({ valid: false, total: 95 });
     expect(off.body.config.status).toBe('draft');
   });
+
+  it('accepts attendance & activity above its maximum (extra activity points), but no other column', async () => {
+    const a = await newClass('SW33', web);
+    const st = db.run("INSERT INTO students (owner_id, student_code, name_latin) VALUES (1, 'S1', 'One')").id;
+    const e = db.run("INSERT INTO enrollments (student_id, class_id, enrolled_on) VALUES (?, ?, '2026-11-16')", st, a).id;
+    const comps = (await setup(a)).components;
+    const att = comps.find((c: any) => c.kind === 'attendance');
+    const lab = comps.find((c: any) => c.key === 'lab_1' || c.key === 'lab1');
+    const r = await call('POST', '/sync', { ops: [
+      { opId: 'a', type: 'score', enrollmentId: e, componentId: att.id, value: 26, baseVersion: null },
+      { opId: 'b', type: 'score', enrollmentId: e, componentId: lab.id, value: 6, baseVersion: null },
+    ] });
+    expect(r.body.results.map((x: any) => x.status)).toEqual(['applied', 'error']);
+    expect(r.body.results[1].message).toMatch(/above the maximum of 5/);
+    const row = (await call('GET', `/classes/${a}/gradebook`)).body.rows[0];
+    expect(row.values[att.id]).toBe(26);
+    // The grading setup can still be saved although one attendance mark is over its maximum.
+    expect((await call('PUT', `/classes/${a}/grade-config`, await withMidterm(a, 20, 20))).status).toBe(200);
+  });
 });

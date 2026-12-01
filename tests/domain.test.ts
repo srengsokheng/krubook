@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDate, startOfWeek, weekday } from '../shared/dates.ts';
 import { findOverlaps, generatePlan, proposeReplan, standardTemplate, type Meeting, type SessionState } from '../shared/schedule.ts';
-import { attendanceScore, checkConfig, classStats, computeStudent, DEFAULT_ATTENDANCE_RULE, DEFAULT_COMPONENTS, parseScoreInput, validateScore, type GradeConfig } from '../shared/grades.ts';
+import { attendanceScore, checkConfig, classStats, computeStudent, DEFAULT_ATTENDANCE_RULE, DEFAULT_COMPONENTS, parseScoreInput, scoreLimit, validateScore, type GradeConfig } from '../shared/grades.ts';
 import { classProgress } from '../shared/progress.ts';
 import { resolveRate, sessionPay } from '../shared/pay.ts';
 
@@ -193,6 +193,15 @@ describe('gradebook', () => {
     expect(r).toMatchObject({ total: 60, complete: true, result: 'pass', label: 'ជាប់' });
     const strict = computeStudent({ ...cfg(), passMark: 65 }, scores, 10);
     expect(strict).toMatchObject({ result: 'fail', label: 'ធ្លាក់', atRisk: true });
+  });
+  it('lets attendance & activity go over its maximum to help a student pass, but the total stops at 100', () => {
+    expect(scoreLimit('attendance', 20, 100)).toBe(100);
+    expect(scoreLimit('manual', 20, 100)).toBe(20);
+    expect(validateScore(26, scoreLimit('attendance', 20, 100))).toBeNull();
+    const helped = computeStudent(cfg(), { 1: 2, 2: 2, 3: 2, 4: 2, 5: 10, 6: 20, 7: 30 }, null);
+    expect(helped).toMatchObject({ total: 68, result: 'pass' });
+    const best = computeStudent(cfg(), { 1: 5, 2: 5, 3: 5, 4: 5, 5: 20, 6: 40, 7: 25 }, null);
+    expect(best.total).toBe(100);
   });
   it('treats an entered attendance value as a manual override', () => {
     const r = computeStudent(cfg(), { 7: 18 }, 12);

@@ -700,4 +700,21 @@ CREATE TABLE score_shares (
 );
 CREATE INDEX score_shares_class ON score_shares(class_id);
 `,
+  /* 13: attendance & activity may go over its own maximum (extra activity points to help a student
+     pass), up to the class's target total; every other column still stops at its maximum. */ `
+DROP TRIGGER scores_within_max_ins;
+DROP TRIGGER scores_within_max_upd;
+DROP TRIGGER components_max_not_below_scores;
+CREATE TRIGGER scores_within_max_ins BEFORE INSERT ON scores
+WHEN NEW.value > (SELECT CASE WHEN c.kind = 'attendance' THEN max(c.max_score, gc.target_total) ELSE c.max_score END
+                    FROM grade_components c JOIN grade_configs gc ON gc.id = c.config_id WHERE c.id = NEW.component_id)
+BEGIN SELECT RAISE(ABORT, 'SCORE_ABOVE_MAX'); END;
+CREATE TRIGGER scores_within_max_upd BEFORE UPDATE OF value ON scores
+WHEN NEW.value > (SELECT CASE WHEN c.kind = 'attendance' THEN max(c.max_score, gc.target_total) ELSE c.max_score END
+                    FROM grade_components c JOIN grade_configs gc ON gc.id = c.config_id WHERE c.id = NEW.component_id)
+BEGIN SELECT RAISE(ABORT, 'SCORE_ABOVE_MAX'); END;
+CREATE TRIGGER components_max_not_below_scores BEFORE UPDATE OF max_score ON grade_components
+WHEN NEW.kind <> 'attendance' AND EXISTS (SELECT 1 FROM scores WHERE component_id = NEW.id AND value > NEW.max_score)
+BEGIN SELECT RAISE(ABORT, 'MAX_BELOW_EXISTING_SCORES'); END;
+`,
 ];

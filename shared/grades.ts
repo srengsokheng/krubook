@@ -75,6 +75,15 @@ export function parseScoreInput(raw: string): { ok: true; value: number | null }
   return { ok: true, value: Number(s) };
 }
 
+/**
+ * The highest mark a column accepts. Attendance & activity may go over its own maximum, so the
+ * teacher can add activity points to help a student pass; the student's total still stops at the
+ * class's target (normally 100). Every other column stops at its maximum.
+ */
+export function scoreLimit(kind: string | undefined | null, max: number, targetTotal: number): number {
+  return kind === 'attendance' ? Math.max(max, targetTotal) : max;
+}
+
 export function validateScore(value: number, max: number): string | null {
   if (!Number.isFinite(value)) return 'Score must be a number.';
   if (value < 0) return 'Score cannot be negative.';
@@ -137,7 +146,7 @@ export function computeStudent(cfg: GradeConfig, scores: Record<number, number |
     if (v === undefined || v === null) missing.push(c.id);
     else { total += v; gradedMax += c.max; }
   }
-  total = round2(total);
+  total = round2(Math.min(total, cfg.targetTotal));
   const complete = missing.length === 0;
   const remaining = cfg.components.filter((c) => missing.includes(c.id)).reduce((s, c) => s + c.max, 0);
   let result: StudentResult['result'] = 'incomplete';

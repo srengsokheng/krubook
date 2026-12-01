@@ -6,7 +6,7 @@ import { useI18n } from '../i18n.tsx';
 import { Dialog, ErrorNote, Field, Icon, Loading, Menu, Notice, Pill, fmt, useAction, useToast } from '../ui.tsx';
 import { enqueue, onApplied, pendingOps } from '../offline.ts';
 import { useSync } from '../SyncStatus.tsx';
-import { checkConfig, classStats, computeStudent, parseScoreInput, validateScore, type GradeConfig } from '../../../shared/grades.ts';
+import { checkConfig, classStats, computeStudent, parseScoreInput, scoreLimit, validateScore, type GradeConfig } from '../../../shared/grades.ts';
 
 type Cell = { value: number | null; version: number | null; pending?: boolean; error?: string };
 
@@ -105,7 +105,7 @@ export function GradebookTab({ cls }: { cls: any }) {
       const cur = cells[k];
       if (!parsed.ok) { next[k] = { ...cur, error: parsed.error }; continue; }
       if (parsed.value !== null) {
-        const err = validateScore(parsed.value, comp.max);
+        const err = validateScore(parsed.value, scoreLimit(comp.kind, comp.max, data.config.targetTotal));
         if (err) { next[k] = { ...cur, error: err }; continue; }
       }
       if (parsed.value === cur?.value && !cur?.error) continue;

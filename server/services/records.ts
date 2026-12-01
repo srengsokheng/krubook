@@ -2,7 +2,7 @@ import { AppError, translateDbError, type DB, type Row } from '../db.ts';
 import type { User } from '../auth.ts';
 import { ownClass, ownEnrollment, ownSession, today } from './access.ts';
 import {
-  attendanceScore, checkConfig, classStats, computeStudent, DEFAULT_ATTENDANCE_RULE, DEFAULT_COMPONENTS, validateScore,
+  attendanceScore, checkConfig, classStats, computeStudent, DEFAULT_ATTENDANCE_RULE, DEFAULT_COMPONENTS, scoreLimit, validateScore,
   type AttendanceMark, type AttendanceRule, type GradeConfig,
 } from '../../shared/grades.ts';
 
@@ -64,9 +64,9 @@ export function saveConfig(db: DB, u: User, classId: number, body: ConfigBody) {
     seen.add((c.key = k));
   }
   const check = checkConfig({ targetTotal: body.targetTotal, passMark: body.passMark, components: comps.map((c, i) => ({ ...c, id: c.id ?? -i })) });
-  // A maximum cannot go below a mark already given in that column.
+  // A maximum cannot go below a mark already given in that column (attendance may go over its maximum).
   for (const c of comps) {
-    if (!c.id) continue;
+    if (!c.id || c.kind === 'attendance') continue;
     const over = db.all(
       `SELECT s.student_code, sc.value FROM scores sc JOIN enrollments e ON e.id = sc.enrollment_id JOIN students s ON s.id = e.student_id
         WHERE sc.component_id = ? AND sc.value > ? ORDER BY sc.value DESC LIMIT 3`, c.id, Number(c.max),
@@ -285,11 +285,11 @@ export type SyncResult =
 
 function applyScore(db: DB, u: User, op: Extract<SyncOp, { type: 'score' }>): SyncResult {
   const e = ownEnrollment(db, u, op.enrollmentId);
-  const comp = db.get('SELECT c.*, gc.class_id, gc.status AS config_status FROM grade_components c JOIN grade_configs gc ON gc.id = c.config_id WHERE c.id = ?', op.componentId);
+  const comp = db.get('SELECT c.*, gc.class_id, gc.status AS config_status, gc.target_total FROM grade_components c JOIN grade_configs gc ON gc.id = c.config_id WHERE c.id = ?', op.componentId);
   if (!comp || comp.class_id !== e.class_id) return { opId: op.opId, status: 'error', message: 'This grade column does not belong to the student’s class.' };
   if (comp.config_status === 'finalized') return { opId: op.opId, status: 'error', message: 'This gradebook is finalized.' };
   if (op.value !== null) {
-    const err = validateScore(op.value, comp.max_score);
+    const err = validateScore(op.value, scoreLimit(comp.kind, comp.max_score, comp.target_total));
     if (err) return { opId: op.opId, status: 'error', message: `${comp.name}: ${err}` };
   }
   const cur = db.get('SELECT * FROM scores WHERE enrollment_id = ? AND component_id = ?', op.enrollmentId, op.componentId);
