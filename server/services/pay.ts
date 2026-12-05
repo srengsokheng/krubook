@@ -215,7 +215,7 @@ export function payOverview(db: DB, u: User, year: string) {
   const rates = loadRates(db, u.id);
   const months = new Map<string, MonthSummary>();
   const get = (m: string) => {
-    if (!months.has(m)) months.set(m, { month: m, ...payPeriod(m, sd), taughtSessions: 0, taughtMinutes: 0, makeupSessions: 0, unratedSessions: 0, lateSessions: 0, deductions: 0, estimated: 0, approved: 0, paid: 0, total: 0, expected: 0, plannedSessions: 0, scheduledSessions: 0, scheduledMinutes: 0, scheduledPay: 0, adjustments: 0, expectedTotal: 0, holidayPay: 0 });
+    if (!months.has(m)) months.set(m, { month: m, ...payPeriod(m, sd), taughtSessions: 0, taughtMinutes: 0, makeupSessions: 0, unratedSessions: 0, lateSessions: 0, deductions: 0, estimated: 0, approved: 0, paid: 0, total: 0, expected: 0, plannedSessions: 0, scheduledSessions: 0, scheduledMinutes: 0, scheduledPay: 0, adjustments: 0, expectedTotal: 0, forecast: 0, holidayPay: 0 });
     return months.get(m)!;
   };
   for (const l of lines) {
