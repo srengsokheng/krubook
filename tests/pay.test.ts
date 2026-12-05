@@ -323,6 +323,14 @@ describe('teacher check-in and late arrivals', () => {
     expect(payOverview(db, u, '2026').months.find((x) => x.month === '2026-11')).toMatchObject({ scheduledPay: 60, adjustments: 15, expectedTotal: 75, total: 39, forecast: 51 });
   });
 
+  it('a class checked in to but not yet marked taught counts as worked, not as still to come', async () => {
+    hourly(12);
+    const s = session(classA, '2026-10-24', '13:00', '14:00');      // today, not marked taught yet
+    expect(payOverview(db, u, '2026').months.find((x) => x.month === '2026-11')).toMatchObject({ expected: 12, forecast: 12 });
+    await call('POST', `/sessions/${s}/checkin`, { time: '13:45' });  // 45 minutes late: no pay
+    expect(payOverview(db, u, '2026').months.find((x) => x.month === '2026-11')).toMatchObject({ expected: 0, total: 0, forecast: 0 });
+  });
+
   it('tapping check-in works only on the day; typed times work for past sessions; future and cancelled sessions refuse', async () => {
     const todayId = session(classA, '2026-10-24', '13:00', '15:00');
     process.env.KRUBOOK_NOW_TIME = '13:03';

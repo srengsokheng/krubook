@@ -258,7 +258,8 @@ export function payOverview(db: DB, u: User, year: string) {
     m.scheduledSessions++;
     m.scheduledMinutes += minutes;
     m.scheduledPay += full;
-    if (p.status === 'planned' && p.date >= now) { m.plannedSessions++; m.expected += full; }
+    // Still to come: planned and not yet checked in to (a checked-in session is already counted as worked).
+    if (p.status === 'planned' && p.date >= now && !p.checkin) { m.plannedSessions++; m.expected += full; }
   }
   // Past sessions with neither a teaching record nor a check-in (and not on a holiday) are not paid
   // until decided.
