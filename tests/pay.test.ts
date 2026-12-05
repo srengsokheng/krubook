@@ -318,9 +318,9 @@ describe('teacher check-in and late arrivals', () => {
     session(classA, '2026-10-26', '13:00', '14:00');                 // ahead
     cancelSession(db, u, session(classB, '2026-10-22', '13:00', '15:00'), 'holiday');
     const m = payOverview(db, u, '2026').months.find((x) => x.month === '2026-11')!;
-    expect(m).toMatchObject({ scheduledSessions: 3, scheduledMinutes: 300, scheduledPay: 60, expectedTotal: 60, total: 24, expected: 12, plannedSessions: 1 });
+    expect(m).toMatchObject({ scheduledSessions: 3, scheduledMinutes: 300, scheduledPay: 60, expectedTotal: 60, total: 24, expected: 12, plannedSessions: 1, forecast: 36 });
     db.run("INSERT INTO pay_adjustments (owner_id, month, amount, note) VALUES (?, '2026-11', 15, 'Invigilation')", u.id);
-    expect(payOverview(db, u, '2026').months.find((x) => x.month === '2026-11')).toMatchObject({ scheduledPay: 60, adjustments: 15, expectedTotal: 75, total: 39 });
+    expect(payOverview(db, u, '2026').months.find((x) => x.month === '2026-11')).toMatchObject({ scheduledPay: 60, adjustments: 15, expectedTotal: 75, total: 39, forecast: 51 });
   });
 
   it('tapping check-in works only on the day; typed times work for past sessions; future and cancelled sessions refuse', async () => {

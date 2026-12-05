@@ -74,7 +74,7 @@ function Months({ p, reload }: { p: any; reload: () => void }) {
                 <Fragment key={m.month}>
                 <tr>
                   <td data-label="Pay month"><span><PayMonth month={m.month} from={m.from} to={m.to} /></span></td>
-                  <td data-label="Expected" className="num"><span>{money(m.expectedTotal, cur)}<div className="faint xs mono">{(m.scheduledMinutes / 60).toFixed(1)} h scheduled{m.adjustments ? ` · ${m.adjustments > 0 ? '+' : '−'}${money(Math.abs(m.adjustments), cur)} adj.` : ''}</div></span></td>
+                  <td data-label="Expected" className="num"><span>{money(m.forecast, cur)}<div className="faint xs mono">{(m.scheduledMinutes / 60).toFixed(1)} h scheduled{m.forecast !== m.expectedTotal ? ` · ${money(m.expectedTotal, cur)} at full pay` : ''}{m.adjustments ? ` · ${m.adjustments > 0 ? '+' : '−'}${money(Math.abs(m.adjustments), cur)} adj.` : ''}</div></span></td>
                   <td data-label="Actual" className="num"><span><b>{money(m.total, cur)}</b><div className="faint xs mono">{(m.taughtMinutes / 60).toFixed(1)} h worked{m.plannedSessions > 0 ? ` · ${m.plannedSessions} to go` : ''}{m.holidayPay > 0 ? ` · −${money(m.holidayPay, cur)} holidays` : ''}{m.deductions > 0 ? ` · −${money(m.deductions, cur)} late` : ''}</div><button type="button" className="btn ghost sm no-print" aria-expanded={why === m.month} onClick={() => setWhy(why === m.month ? null : m.month)}>{why === m.month ? 'Hide breakdown' : 'Why this amount'}</button></span></td>
                   <td data-label="Status">
                     <div className="row" style={{ gap: 6 }}>
@@ -95,7 +95,7 @@ function Months({ p, reload }: { p: any; reload: () => void }) {
           </tbody>
         </table>
       </div>
-      <p className="faint xs">Expected is every session scheduled in the pay month at full rate, plus adjustments; holidays and cancelled sessions are left out. Actual is what you worked: sessions you checked in to or recorded as taught, minus cuts for arriving late. Each pay month covers the teaching dates shown under it (change the pay period in Settings). Approving a month fixes its sessions, rates and amounts.</p>
+      <p className="faint xs">Expected is what the month will realistically pay: what you have earned so far (after cuts for arriving late) plus the classes still to come, if they run. Under it, “at full pay” is the whole timetable at full rate with holidays and cancelled sessions left out. Actual is what you worked: sessions you checked in to or recorded as taught, minus cuts for arriving late. Each pay month covers the teaching dates shown under it (change the pay period in Settings). Approving a month fixes its sessions, rates and amounts.</p>
       {paying && <MarkPaid s={paying} onClose={() => setPaying(null)} onDone={reload} />}
       {undo && <Confirm title={`Undo the ${undo.month} approval?`} body="Its sessions go back to estimates and will use the current rates." confirmLabel="Undo approval" danger onConfirm={() => run(() => api(`/pay/statements/${undo.id}`, { method: 'DELETE' }), 'Approval undone').then(reload)} onClose={() => setUndo(null)} />}
       {open && <StatementDetail id={open} onClose={() => setOpen(null)} />}

@@ -131,6 +131,7 @@ export interface MonthSummary {
   scheduledPay: number;      // those sessions at full rate and scheduled length
   adjustments: number;       // the month's adjustments (approved or not)
   expectedTotal: number;     // scheduledPay + adjustments
+  forecast: number;          // what the month will realistically pay: earned so far (after late cuts) + classes still to come
   holidayPay: number;        // full pay of classes lost to holidays
   breakdown?: Breakdown;
 }
@@ -267,7 +268,7 @@ export function payOverview(db: DB, u: User, year: string) {
   const list = [...months.values()].map((m) => ({ ...m, estimated: r2(m.estimated), deductions: r2(m.deductions), approved: r2(m.approved), paid: r2(m.paid), expected: r2(m.expected), scheduledPay: r2(m.scheduledPay), adjustments: r2(m.adjustments), expectedTotal: r2(m.scheduledPay + m.adjustments), total: r2(m.total + m.estimated) })).sort((a, b) => a.month.localeCompare(b.month))
     .map((m) => {
       const breakdown = finishBreakdown(bd.get(m.month) ?? newBreakdown(), m.total, m.adjustments);
-      return { ...m, breakdown, holidayPay: r2(breakdown.holidays.reduce((x, h) => x + h.pay, 0)) };
+      return { ...m, forecast: r2(m.total + m.expected), breakdown, holidayPay: r2(breakdown.holidays.reduce((x, h) => x + h.pay, 0)) };
     });
   const sum = (k: keyof MonthSummary) => r2(list.reduce((s, m) => s + (m[k] as number), 0));
   return {
@@ -276,7 +277,7 @@ export function payOverview(db: DB, u: User, year: string) {
     currentMonth: payMonthOf(now, sd),
     currency: rates[0]?.currency ?? 'USD',
     months: list,
-    totals: { taughtSessions: sum('taughtSessions'), taughtMinutes: sum('taughtMinutes'), lateSessions: sum('lateSessions'), deductions: sum('deductions'), estimated: sum('estimated'), approved: sum('approved'), paid: sum('paid'), total: sum('total'), expected: sum('expected'), scheduledMinutes: sum('scheduledMinutes'), scheduledPay: sum('scheduledPay'), expectedTotal: sum('expectedTotal'), holidayPay: sum('holidayPay') },
+    totals: { taughtSessions: sum('taughtSessions'), taughtMinutes: sum('taughtMinutes'), lateSessions: sum('lateSessions'), deductions: sum('deductions'), estimated: sum('estimated'), approved: sum('approved'), paid: sum('paid'), total: sum('total'), expected: sum('expected'), scheduledMinutes: sum('scheduledMinutes'), scheduledPay: sum('scheduledPay'), expectedTotal: sum('expectedTotal'), forecast: sum('forecast'), holidayPay: sum('holidayPay') },
     statements: statements.map(statementOut),
     rates: loadRates(db, u.id, true),
     lateRule: loadLateRule(db, u.id),
