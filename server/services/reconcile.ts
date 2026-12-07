@@ -32,8 +32,8 @@ export function unrecordedSessions(db: DB, u: User) {
   const now = today(db, u);
   const rates = loadRates(db, u.id);
   const rows = db.all(
-    `SELECT s.*, c.code, c.course_id, co.name AS course_name, co.color FROM sessions s
-       JOIN classes c ON c.id = s.class_id JOIN courses co ON co.id = c.course_id
+    `SELECT s.*, c.code, c.course_id, co.name AS course_name, co.color, k.time AS checkin_time FROM sessions s
+       JOIN classes c ON c.id = s.class_id JOIN courses co ON co.id = c.course_id LEFT JOIN checkins k ON k.session_id = s.id
       WHERE ${sc.where} AND s.status = 'planned' AND s.date < ? AND c.status <> 'archived'
       ORDER BY c.code, s.date, s.start_time`,
     ...sc.params, now,
@@ -48,7 +48,7 @@ export function unrecordedSessions(db: DB, u: User) {
       sessionId: s.id, classId: s.class_id, code: s.code, color: s.color, courseName: s.course_name, week: s.week,
       date: s.date, start: s.start_time, end: s.end_time, minutes, kind: s.kind, activity: s.activity,
       plannedPart: p ? { id: p.id, code: p.code, title: p.title ?? p.lessonTitle } : null,
-      note: s.note, estimatedPay: rate ? sessionPay(rate, minutes) : null,
+      note: s.note, estimatedPay: rate ? sessionPay(rate, minutes) : null, checkin: s.checkin_time ?? null,
     };
   });
 }
@@ -103,6 +103,16 @@ export function reconcileSessions(db: DB, u: User, decisions: Decision[], dryRun
     for (const d of acting) {
       const s = sessions.get(d.sessionId)!;
       let proposal: Row | null = null;
+      // Deciding that a class did not happen removes its check-in (the teacher chose this here),
+      // unless the check-in is already on an approved pay statement.
+      if (d.action !== 'taught') {
+        const k = db.get('SELECT * FROM checkins WHERE session_id = ?', s.id);
+        if (k) {
+          if (db.get('SELECT 1 FROM pay_statement_lines WHERE session_id = ?', s.id)) throw new AppError(409, `The ${s.date} session is on an approved pay statement. Undo the approval on the Pay page first.`);
+          db.run('DELETE FROM checkins WHERE id = ?', k.id);
+          db.audit(u.id, 'checkin', s.id, 'delete', { time: k.time, source: k.source }, { reason: `marked ${d.action} in review` });
+        }
+      }
       if (d.action === 'taught') {
         const parts = d.parts ?? (s.part_id && s.activity === 'lesson' ? [{ partId: s.part_id, coverage: 'full' as const }] : []);
         proposal = completeSession(db, u, s.id, { parts, minutes: d.minutes, notes: d.note || 'Recorded during reconciliation' }).proposal;

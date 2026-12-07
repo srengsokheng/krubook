@@ -119,7 +119,8 @@ export function buildReminders(db: DB, u: User, now: string = today(db, u)): Rem
   const out: Reminder[] = [];
   const tomorrow = addDays(now, 1);
   const rows = db.all(
-    `SELECT s.*, c.code, co.id AS course_id FROM sessions s JOIN classes c ON c.id = s.class_id JOIN courses co ON co.id = c.course_id
+    `SELECT s.*, c.code, co.id AS course_id, COALESCE(m.room, c.room) AS room FROM sessions s JOIN classes c ON c.id = s.class_id JOIN courses co ON co.id = c.course_id
+       LEFT JOIN meetings m ON m.id = s.meeting_id
       WHERE ${sc.where} AND s.status = 'planned' AND s.date BETWEEN ? AND ? ORDER BY s.date, s.start_time`,
     ...sc.params, tomorrow, addDays(now, 7),
   );
@@ -128,7 +129,7 @@ export function buildReminders(db: DB, u: User, now: string = today(db, u)): Rem
 
   const tmr = rows.filter((r) => r.date === tomorrow);
   if (tmr.length) {
-    const lines = tmr.map((r) => `• ${r.start_time}–${r.end_time} ${r.code} ${r.kind}${r.part_id && parts.get(r.part_id) ? ` — ${parts.get(r.part_id)!.code} ${parts.get(r.part_id)!.title ?? ''}` : ''}`);
+    const lines = tmr.map((r) => `• ${r.start_time}–${r.end_time} ${r.code}${r.room ? ` (room ${r.room})` : ''} — ${whatToTeach(r, parts)}`);
     out.push({ key: `${u.id}:tomorrow:${tomorrow}`, text: `Tomorrow (${formatDate(tomorrow)}):\n${lines.join('\n')}` });
   }
   const prep: string[] = [];
@@ -140,9 +141,18 @@ export function buildReminders(db: DB, u: User, now: string = today(db, u)): Rem
   }
   if (prep.length) out.push({ key: `${u.id}:prep:${now}`, text: `Materials to prepare:\n${prep.join('\n')}` });
   const ms = rows.filter((r) => r.checkpoint || r.kind === 'exam');
-  for (const r of ms) out.push({ key: `${u.id}:milestone:${r.id}:${r.date}`, text: `${r.code}: ${r.checkpoint ?? (r.activity === 'final' ? 'Final exam' : 'Midterm exam')} on ${formatDate(r.date)} at ${r.start_time}` });
+  for (const r of ms) out.push({ key: `${u.id}:milestone:${r.id}:${r.date}`, text: `${r.code}: ${r.checkpoint ?? examName(r)} on ${formatDate(r.date)} at ${r.start_time}${r.room ? ` in room ${r.room}` : ''}` });
   if (weekday(now) === 0 && rows.length) out.push({ key: `${u.id}:week:${now}`, text: `This week: ${rows.filter((r) => r.date <= addDays(now, 7)).length} sessions planned.` });
   return out;
+}
+
+const examName = (r: { activity?: string | null }) => (r.activity === 'final' ? 'FINAL EXAM' : 'MIDTERM EXAM');
+/** What a session is for, as a reminder line: the exam, the lesson part, or the plan's own note. */
+function whatToTeach(r: { kind?: string; activity?: string | null; part_id?: number | null; note?: string | null }, parts: Map<number, { code: string; title: string | null }>): string {
+  if (r.kind === 'exam' || r.activity === 'midterm' || r.activity === 'final') return examName(r);
+  const p = r.part_id ? parts.get(r.part_id) : undefined;
+  if (p) return `${r.kind}: ${p.code}${p.title ? ` ${p.title}` : ''}`;
+  return r.note ? `${r.kind}: ${r.note}` : r.kind ?? 'class';
 }
 
 /** Classes starting within the next CHECKIN_LEAD minutes (or started up to 10 minutes ago) that you
@@ -151,16 +161,19 @@ export const CHECKIN_LEAD = 15;
 export function buildCheckinReminders(db: DB, u: User, date: string, time: string): Reminder[] {
   const t = minutesOf(time);
   const rows = db.all(
-    `SELECT s.id, s.start_time, s.end_time, s.kind, c.code, COALESCE(m.room, c.room) AS room FROM sessions s JOIN classes c ON c.id = s.class_id LEFT JOIN meetings m ON m.id = s.meeting_id
+    `SELECT s.id, s.start_time, s.end_time, s.kind, s.activity, s.part_id, s.note, c.code, c.course_id, COALESCE(m.room, c.room) AS room FROM sessions s JOIN classes c ON c.id = s.class_id LEFT JOIN meetings m ON m.id = s.meeting_id
       WHERE c.teacher_id = ? AND s.date = ? AND s.status = 'planned' AND NOT EXISTS (SELECT 1 FROM checkins k WHERE k.session_id = s.id)
       ORDER BY s.start_time`,
     u.id, date,
   );
-  return rows.filter((r) => t >= minutesOf(r.start_time) - CHECKIN_LEAD && t <= minutesOf(r.start_time) + 10).map((r) => {
+  const due = rows.filter((r) => t >= minutesOf(r.start_time) - CHECKIN_LEAD && t <= minutesOf(r.start_time) + 10);
+  const parts = new Map<number, { code: string; title: string | null }>();
+  for (const cid of new Set(due.map((r) => r.course_id))) for (const p of orderedParts(db, cid)) parts.set(p.id, { code: p.code, title: p.title ?? p.lessonTitle });
+  return due.map((r) => {
     const link = checkinLink(db, u, r.id);
     return {
       key: `${u.id}:checkin:${r.id}`,
-      text: `${r.code} ${r.kind} starts at ${r.start_time}${r.room ? ` in ${r.room}` : ''}. ${link ? `Tap to check in:\n${link}` : 'Check in on the KruBook dashboard.'}`,
+      text: `${r.code} starts at ${r.start_time}${r.room ? ` in room ${r.room}` : ''} — ${whatToTeach(r, parts)}. ${link ? `Tap to check in:\n${link}` : 'Check in on the KruBook dashboard.'}`,
     };
   });
 }

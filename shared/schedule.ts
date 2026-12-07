@@ -231,6 +231,11 @@ export interface ReplanInput {
   rule: SessionRule;
   /** Only sessions on or after this date may change. */
   from: ISODate;
+  /**
+   * Parts the teacher recorded as fully taught (not recorded automatically). A practice session
+   * after the lecture of such a part moves on to the next part instead of repeating it.
+   */
+  finishedPartIds?: Iterable<number>;
 }
 
 // Only lesson slots receive curriculum content. Buffer weeks (review, "continued + practice") are
@@ -241,6 +246,7 @@ const TEACHABLE: Activity[] = ['lesson'];
 export function proposeReplan(input: ReplanInput): ReplanResult {
   const hol = new Map(input.holidays.map((h) => [h.date, h.name]));
   const covered = new Set(input.coveredPartIds);
+  const finished = new Set(input.finishedPartIds ?? []);
   const sorted = [...input.sessions].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
   const next = sorted.map((s) => ({ ...s }));
   const reasons = new Map<number, string[]>();
@@ -305,7 +311,15 @@ export function proposeReplan(input: ReplanInput): ReplanResult {
       s.partId = p;
       lastLecture = p;
     } else if (s.kind === 'practice') {
-      s.partId = lastLecture;
+      // Practice continues the last lecture's part, unless the teacher already marked that part as
+      // fully taught: then this session moves on to the next part.
+      if (lastLecture != null && finished.has(lastLecture)) {
+        const p = queue.shift() ?? null;
+        s.partId = p;
+        lastLecture = p;
+      } else {
+        s.partId = lastLecture;
+      }
     }
   }
 

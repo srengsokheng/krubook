@@ -67,6 +67,20 @@ export function coveredParts(db: DB, classId: number): Set<number> {
   return new Set(rows.map((r) => r.part_id));
 }
 
+/** Parts the teacher marked as fully taught themselves (automatic records are left out). */
+export function finishedParts(db: DB, classId: number): Set<number> {
+  const rows = db.all(
+    `SELECT DISTINCT rp.part_id FROM record_parts rp JOIN teaching_records r ON r.id = rp.record_id
+       JOIN sessions s ON s.id = r.session_id WHERE s.class_id = ? AND rp.coverage = 'full'
+        AND (r.notes IS NULL OR r.notes NOT LIKE ?)`,
+    classId, `${AUTO_RECORD_NOTE}%`,
+  );
+  return new Set(rows.map((r) => r.part_id));
+}
+
+/** The note on a record that was made automatically (check-in plus roll call). */
+export const AUTO_RECORD_NOTE = 'Recorded automatically';
+
 const LOCKED_SQL = `(s.status = 'completed' OR s.confirmed = 1 OR EXISTS (SELECT 1 FROM attendance a WHERE a.session_id = s.id))`;
 
 export function sessionStates(db: DB, classId: number): Array<SessionState & { version: number }> {
@@ -190,6 +204,7 @@ export function createProposal(db: DB, u: User, classId: number, reason: string,
     sessions: states,
     partIds: ctx.parts.map((p) => p.id),
     coveredPartIds: coveredParts(db, classId),
+    finishedPartIds: finishedParts(db, classId),
     holidays: ctx.holidays,
     rule: ctx.rule,
     from: from ?? today(db, u),
@@ -406,7 +421,15 @@ export function completeSession(db: DB, u: User, id: number, body: CompleteBody)
     db.run("UPDATE sessions SET status = 'completed', version = version + 1, updated_at = datetime('now') WHERE id = ?", id);
     db.audit(u.id, 'teaching_record', recordId, existing ? 'update' : 'create', existing ?? undefined, body);
   });
-  return { summary: classSummary(db, u, s.class_id), proposal: createProposal(db, u, s.class_id, `Teaching recorded for ${s.date}`, addDays(s.date, 0)) };
+  // Recording what was taught moves the rest of the plan on by itself when the change only moves
+  // lessons between upcoming sessions. Anything that cancels a session or a checkpoint that no
+  // longer fits is still shown for review.
+  const proposal = createProposal(db, u, s.class_id, `Teaching recorded for ${s.date}`, addDays(s.date, 0));
+  if (proposal && !(proposal as any).checkpointWarnings?.length && proposal.changes.every((c: any) => c.before.status === c.after.status)) {
+    applyProposal(db, u, proposal.id);
+    return { summary: classSummary(db, u, s.class_id), proposal: null, replanned: proposal.changes.length };
+  }
+  return { summary: classSummary(db, u, s.class_id), proposal };
 }
 
 export function reopenSession(db: DB, u: User, id: number) {

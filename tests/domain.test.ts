@@ -105,6 +105,19 @@ describe('re-planning proposals', () => {
     expect(r.partShifts.find((p) => p.partId === 102)).toEqual({ partId: 102, oldDate: '2026-09-21', newDate: '2026-09-14' });
   });
 
+  it('a lesson the teacher marked fully taught is not repeated in the next practice', () => {
+    const s = toState('2026-09-07');
+    s[0].status = 'completed'; s[0].locked = true;   // the lecture of part 100
+    expect(s[1]).toMatchObject({ kind: 'practice', partId: 100 });
+    // Recorded automatically as covered: the practice still continues part 100.
+    const auto = proposeReplan({ sessions: s, partIds: parts, coveredPartIds: [100], holidays: [], rule: base.rule, from: '2026-09-08' });
+    expect(auto.changes.find((c) => c.sessionId === s[1].id)).toBeUndefined();
+    // Marked "full" by the teacher: the practice moves on to part 101, and the next lecture to 102.
+    const done = proposeReplan({ sessions: s, partIds: parts, coveredPartIds: [100], finishedPartIds: [100], holidays: [], rule: base.rule, from: '2026-09-08' });
+    expect(done.changes.find((c) => c.sessionId === s[1].id)!.after.partId).toBe(101);
+    expect(done.changes.find((c) => c.sessionId === s[2].id)!.after.partId).toBe(102);
+  });
+
   it('cancels a session on a new holiday, re-labels the week and shows date shifts', () => {
     const s = toState('2026-09-07');
     const r = proposeReplan({ sessions: s, partIds: parts, coveredPartIds: [], holidays: [{ date: '2026-09-14', name: 'New' }], rule: base.rule, from: '2026-09-01' });

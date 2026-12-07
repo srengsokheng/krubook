@@ -84,6 +84,19 @@ describe('past-session reconciliation', () => {
     expect(db().get("SELECT COUNT(*) AS n FROM audit_log WHERE entity = 'session' AND action IN ('cancel','skip') AND entity_id IN (?,?)", b.id, c.id)!.n).toBe(2);
   });
 
+  it('marking a checked-in class as not held or skipped removes the check-in', async () => {
+    const [a, b] = pastPlanned(2);
+    for (const s of [a, b]) db().run("INSERT INTO checkins (session_id, time, source) VALUES (?, '13:19', 'manual')", s.id);
+    const list = (await call('GET', '/reconcile/sessions')).body;
+    expect(list.find((x: any) => x.sessionId === a.id).checkin).toBe('13:19');
+    const r = await call('POST', '/reconcile/sessions', { decisions: [{ sessionId: a.id, action: 'skipped' }, { sessionId: b.id, action: 'cancelled' }] });
+    expect(r.status).toBe(200);
+    const st = (id: number) => db().get('SELECT status FROM sessions WHERE id = ?', id)!.status;
+    expect([st(a.id), st(b.id)]).toEqual(['skipped', 'cancelled']);
+    expect(db().get('SELECT COUNT(*) AS n FROM checkins WHERE session_id IN (?,?)', a.id, b.id)!.n).toBe(0);
+    expect(db().get("SELECT COUNT(*) AS n FROM audit_log WHERE entity = 'checkin' AND action = 'delete' AND entity_id IN (?,?)", a.id, b.id)!.n).toBe(2);
+  });
+
   it('a partial lesson stays the next lesson to teach', async () => {
     const [s] = pastPlanned();
     const before = (await call('GET', `/classes/${s.class_id}`)).body.summary;

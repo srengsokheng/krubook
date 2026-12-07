@@ -5,7 +5,7 @@ import { getSetting, ownSession, setSetting, today } from './access.ts';
 import { DEFAULT_TZ, durationMinutes, isTime, nowTimeIn } from '../../shared/dates.ts';
 import { lateCutPercent, lateMinutes } from '../../shared/pay.ts';
 import { loadLateRule } from './pay.ts';
-import { completeSession } from './plan.ts';
+import { AUTO_RECORD_NOTE, completeSession } from './plan.ts';
 import { accessExpired } from '../../shared/accounts.ts';
 
 // The teacher's own arrival for a session. "Check in" on the day records the current local time;
@@ -128,7 +128,7 @@ export function autoRecordTaught(db: DB, u: User): number[] {
       completeSession(db, u, s.id, {
         parts: s.part_id && s.activity === 'lesson' ? [{ partId: s.part_id, coverage: 'full' }] : [],
         minutes: durationMinutes(s.start_time, s.end_time),
-        notes: 'Recorded automatically: you checked in and took the roll call.',
+        notes: `${AUTO_RECORD_NOTE}: you checked in and took the roll call.`,
       });
       done.push(s.id);
     } catch (e) {

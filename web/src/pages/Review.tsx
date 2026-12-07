@@ -60,7 +60,7 @@ function Sessions() {
               <thead><tr><th>Date</th><th>Type</th><th>Planned</th><th className="num">Pay if taught</th><th>Decision</th><th>Note</th></tr></thead>
               <tbody>{rows.map((s) => (
                 <tr key={s.sessionId}>
-                  <td data-label="Date" className="mono small" style={{ whiteSpace: 'nowrap' }}><span><D date={s.date} /> {s.start}–{s.end}</span></td>
+                  <td data-label="Date" className="mono small" style={{ whiteSpace: 'nowrap' }}><span><D date={s.date} /> {s.start}–{s.end}{s.checkin && <div className="faint xs" title="Choosing Not or Skipped removes this check-in">Checked in {s.checkin}{choice[s.sessionId] && choice[s.sessionId] !== 'taught' ? ' · will be removed' : ''}</div>}</span></td>
                   <td data-label="Type"><Kind kind={s.kind} /></td>
                   <td data-label="Planned" className="small">{s.plannedPart ? `${s.plannedPart.code} ${s.plannedPart.title}` : s.note ?? 'Review / buffer'}</td>
                   <td data-label="Pay if taught" className="num mono small">{s.estimatedPay == null ? <Pill tone="warn">no rate</Pill> : money(s.estimatedPay)}</td>

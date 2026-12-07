@@ -134,7 +134,11 @@ describe('scheduling', () => {
     const r = await api('POST', `/sessions/${s.id}/complete`, { parts: [{ partId: parts[idx].id, coverage: 'full' }, { partId: parts[idx + 1].id, coverage: 'full' }], pace: 'early' });
     expect(r.summary.progress.actual).toBe(before.progress.actual + 2);
     expect(r.summary.nextPart.id).toBe(parts[idx + 2].id);
-    expect(r.proposal).not.toBeNull();
+    // Lessons move on by themselves: nothing to approve, and the next class teaches the next part.
+    expect(r.proposal).toBeNull();
+    const after = (await api('GET', `/classes/${id}/sessions`)).body;
+    const next = after.find((x: any) => x.status === 'planned' && x.date > '2026-10-24' && x.part_id != null && x.activity === 'lesson');
+    expect(next.part_id).toBe(parts[idx + 2].id);
   });
 });
 

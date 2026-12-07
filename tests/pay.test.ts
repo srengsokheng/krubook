@@ -364,7 +364,7 @@ describe('check-in reminders, links, automatic records and payslips', () => {
       const id = session(classA, '2026-10-24', '13:00', '15:00');
       expect(buildCheckinReminders(db, u, '2026-10-24', '12:30')).toHaveLength(0);
       const [r] = buildCheckinReminders(db, u, '2026-10-24', '12:50');
-      expect(r.text).toMatch(/^A1 lecture starts at 13:00\. Tap to check in:\nhttps:\/\/kru\.example\/api\/checkin-link\//);
+      expect(r.text).toMatch(/^A1 starts at 13:00 — lecture[^.]*\. Tap to check in:\nhttps:\/\/kru\.example\/api\/checkin-link\//);
       const path = r.text.split('\n')[1].replace('https://kru.example/api', '');
 
       // Opening the link (or a link preview fetching it) only shows a button.
