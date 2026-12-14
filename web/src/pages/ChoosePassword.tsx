@@ -26,7 +26,7 @@ export function ChoosePassword({ me, onDone, onSignOut }: { me: Me; onDone: () =
     <div className="login">
       <section className="login-art">
         <div className="ruled" />
-        <div className="brand-mark" style={{ fontSize: '1.1rem' }}>S<b style={{ color: 'var(--marker)' }}>·</b>Attendance · ស៊ីតិក</div>
+        <div className="brand-mark" style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: 8 }}><img src="/setec-logo.png" alt="SETEC" width="28" height="28" style={{ background: '#fff', borderRadius: 6, padding: 2 }} /><span>S<b style={{ color: 'var(--marker)' }}>·</b>Attendance · ស៊ីតិក</span></div>
         <div className="big">Welcome,<br />{me.name}.</div>
         <p style={{ maxWidth: 420, opacity: 0.75 }}>Your classes, roll calls, gradebooks and pay are yours alone. Nobody else, administrators included, can open them.</p>
       </section>

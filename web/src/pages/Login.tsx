@@ -27,7 +27,7 @@ export function Login({ needsSetup, onSignedIn }: { needsSetup: boolean; onSigne
     <div className="login">
       <section className="login-art">
         <div className="ruled" />
-        <div className="brand-mark" style={{ fontSize: '1.1rem' }}>S<b style={{ color: 'var(--marker)' }}>·</b>Attendance · ស៊ីតិក</div>
+        <div className="brand-mark" style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: 8 }}><img src="/setec-logo.png" alt="SETEC" width="28" height="28" style={{ background: '#fff', borderRadius: 6, padding: 2 }} /><span>S<b style={{ color: 'var(--marker)' }}>·</b>Attendance · ស៊ីតិក</span></div>
         <div className="big">The register,<br />the plan and<br />the gradebook. <span>One place.</span></div>
         <p style={{ maxWidth: 420, opacity: 0.75 }}>Term plans built from real dates, attendance marked in a tap, and totals that add up to 100 every time.</p>
       </section>

@@ -135,7 +135,7 @@ function Shell({ me, onSignOut, children }: { me: Me; onSignOut: () => void; chi
   return (
     <div className="shell">
       <aside className="sidebar">
-        <div className="brand"><span className="brand-mark">S<b>·</b>Attendance</span><span className="brand-km">ស៊ីតិក</span></div>
+        <div className="brand"><img className="brand-logo" src="/setec-logo.png" alt="SETEC" width="28" height="28" /><span className="brand-text"><span className="brand-mark">S<b>·</b>Attendance</span><span className="brand-km">ស៊ីតិក</span></span></div>
         <nav className="nav">
           <div className="nav-group">
             {nav.slice(0, 4).map(([to, label, icon]) => <NavLink key={to} to={to} end={to === '/'}><Icon name={icon} />{t(label)}</NavLink>)}
