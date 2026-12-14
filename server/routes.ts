@@ -113,7 +113,7 @@ export function buildRouter(holder: DBHolder): Router {
   // (password, other tokens), manage accounts, or back up and restore the whole system.
   const TOKEN_REFUSED = /^\/(account(\/|$)|admin(\/|$)|auth\/(?!me$)|restore$|backup)/;
   function guard(req: Request, db: DB, u: User) {
-    if (req.viaToken && TOKEN_REFUSED.test(req.path)) throw new AppError(403, 'An access token cannot do this. Sign in to KruBook in the browser instead.', { code: 'TOKEN_NOT_ALLOWED' });
+    if (req.viaToken && TOKEN_REFUSED.test(req.path)) throw new AppError(403, 'An access token cannot do this. Sign in to S·Attendance in the browser instead.', { code: 'TOKEN_NOT_ALLOWED' });
     if (ALWAYS.has(req.path)) return;
     if (u.mustChangePassword) throw new AppError(403, 'Choose your own password first.', { code: 'PASSWORD_CHANGE_REQUIRED' });
     const f = featureOf(req.path);
@@ -280,7 +280,7 @@ export function buildRouter(holder: DBHolder): Router {
   post('/notifications/test', async (_req, db, u) => {
     const token = getSetting(db, u.id, 'notify.telegramToken', ''), chat = getSetting(db, u.id, 'notify.telegramChat', '');
     if (!token || !chat) throw new AppError(422, 'Add a Telegram bot token and chat ID first.');
-    try { await reports.sendTelegram(token, chat, 'KruBook test message: reminders are working.'); }
+    try { await reports.sendTelegram(token, chat, 'S·Attendance test message: reminders are working.'); }
     catch (e) { throw new AppError(502, `Telegram did not accept the message (${(e as Error).message}). Check the token and chat ID.`); }
     return { ok: true };
   });
@@ -689,33 +689,33 @@ export function buildRouter(holder: DBHolder): Router {
   });
   // One-tap check-in from a Telegram reminder (see checkin.ts). Plain HTML pages, no sign-in.
   const linkPage = (res: Response, status: number, title: string, body: string) => {
-    res.status(status).type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · KruBook</title>
+    res.status(status).type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} · S·Attendance</title>
 <style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f2f4f7;color:#161d2e;display:grid;place-items:center;min-height:100vh}main{background:#fff;border:1px solid #dde1e9;border-radius:8px;padding:28px;max-width:360px;width:calc(100% - 32px);box-sizing:border-box}h1{font-size:20px;margin:0 0 8px}p{margin:0 0 16px;color:#4a5468}button{width:100%;height:52px;border:0;border-radius:6px;background:#2d44b5;color:#fff;font:600 17px system-ui,sans-serif}a{color:#2d44b5}@media(prefers-color-scheme:dark){body{background:#0e121b;color:#e7eaf2}main{background:#161b27;border-color:#262d3d}p{color:#b2b9c9}button{background:#8fa0ff;color:#0e121b}a{color:#8fa0ff}}</style></head><body><main>${body}</main></body></html>`);
   };
   const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   r.get('/checkin-link/:sid/:token', (req, res) => {
     const db = holder.db;
     const found = checkin.resolveCheckinLink(db, Number(req.params.sid), req.params.token);
-    if (!found) return linkPage(res, 404, 'Link not valid', '<h1>This link is not valid</h1><p>Open KruBook and check in from the dashboard.</p><a href="/">Open KruBook</a>');
+    if (!found) return linkPage(res, 404, 'Link not valid', '<h1>This link is not valid</h1><p>Open S·Attendance and check in from the dashboard.</p><a href="/">Open S·Attendance</a>');
     const { u, s } = found;
     const c = checkin.getCheckIn(db, u, s.id);
     const what = `${esc(s.code)} · ${esc(s.start_time)}–${esc(s.end_time)}`;
-    if (c.time) return linkPage(res, 200, 'Checked in', `<h1>Checked in at ${esc(c.time)}</h1><p>${what} · ${c.late ? `${c.late} min late` : 'on time'}</p><a href="/">Open KruBook</a>`);
-    if (!c.canTap) return linkPage(res, 200, 'Check-in closed', `<h1>Check-in is not open</h1><p>${what} on ${esc(s.date)}. This link works on the day of the session.</p><a href="/">Open KruBook</a>`);
+    if (c.time) return linkPage(res, 200, 'Checked in', `<h1>Checked in at ${esc(c.time)}</h1><p>${what} · ${c.late ? `${c.late} min late` : 'on time'}</p><a href="/">Open S·Attendance</a>`);
+    if (!c.canTap) return linkPage(res, 200, 'Check-in closed', `<h1>Check-in is not open</h1><p>${what} on ${esc(s.date)}. This link works on the day of the session.</p><a href="/">Open S·Attendance</a>`);
     return linkPage(res, 200, 'Check in', `<h1>${esc(s.code)}</h1><p>${esc(s.date)} · ${esc(s.start_time)}–${esc(s.end_time)}</p><form method="post"><button type="submit">Check in now</button></form>`);
   });
   r.post('/checkin-link/:sid/:token', (req, res) => {
     const db = holder.db;
     const found = checkin.resolveCheckinLink(db, Number(req.params.sid), req.params.token);
-    if (!found) return linkPage(res, 404, 'Link not valid', '<h1>This link is not valid</h1><p>Open KruBook and check in from the dashboard.</p><a href="/">Open KruBook</a>');
+    if (!found) return linkPage(res, 404, 'Link not valid', '<h1>This link is not valid</h1><p>Open S·Attendance and check in from the dashboard.</p><a href="/">Open S·Attendance</a>');
     const { u, s } = found;
     try {
       const before = checkin.getCheckIn(db, u, s.id);
       const c = before.time ? before : checkin.checkIn(db, u, s.id, {});
-      linkPage(res, 200, 'Checked in', `<h1>Checked in at ${esc(c.time)}</h1><p>${esc(s.code)} · starts ${esc(s.start_time)} · ${c.late ? `${c.late} min late` : 'on time'}</p><a href="/">Open KruBook</a>`);
+      linkPage(res, 200, 'Checked in', `<h1>Checked in at ${esc(c.time)}</h1><p>${esc(s.code)} · starts ${esc(s.start_time)} · ${c.late ? `${c.late} min late` : 'on time'}</p><a href="/">Open S·Attendance</a>`);
     } catch (e) {
       const err = e instanceof AppError ? e : translateDbError(e);
-      linkPage(res, err?.status ?? 500, 'Not checked in', `<h1>Not checked in</h1><p>${esc(err?.message ?? 'Something went wrong. Check in from the dashboard instead.')}</p><a href="/">Open KruBook</a>`);
+      linkPage(res, err?.status ?? 500, 'Not checked in', `<h1>Not checked in</h1><p>${esc(err?.message ?? 'Something went wrong. Check in from the dashboard instead.')}</p><a href="/">Open S·Attendance</a>`);
     }
   });
   get('/sessions/:id/checkin', (req, db, u) => checkin.getCheckIn(db, u, num(req.params.id, 'session')));

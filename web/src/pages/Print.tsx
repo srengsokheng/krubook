@@ -24,7 +24,7 @@ function Sheet({ title, cls, children }: { title: string; cls: any; children: Re
     <div className="print-sheet">
       <div className="row between" style={{ marginBottom: 14, gap: 12 }}>
         <div>
-          <div className="eyebrow">KruBook · {title}</div>
+          <div className="eyebrow">S·Attendance · {title}</div>
           <h1 className="mono" style={{ fontSize: '1.3rem' }}>{cls?.code} <span style={{ fontFamily: 'var(--font-body)', fontWeight: 500 }}>{cls?.course?.name}</span></h1>
           <div className="small muted">{cls?.term?.name} · printed {new Date().toLocaleDateString('en-CA')}</div>
         </div>
@@ -136,7 +136,7 @@ function PrintPayslip() {
     <div className="print-sheet">
       <div className="row between" style={{ marginBottom: 14, gap: 12 }}>
         <div>
-          <div className="eyebrow">KruBook · Payslip</div>
+          <div className="eyebrow">S·Attendance · Payslip</div>
           <h1 style={{ fontSize: '1.3rem' }}><PayMonth month={p.month} from={p.from} to={p.to} /></h1>
           <div className="small muted">{p.teacher} · printed {new Date().toLocaleDateString('en-CA')}</div>
         </div>

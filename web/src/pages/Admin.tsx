@@ -62,7 +62,7 @@ export function Admin({ me }: { me: Me }) {
             </tr>
           ))}</tbody>
         </table>
-        {!teachers.length && <Empty title="No teacher accounts yet">Add an account for each teacher who uses KruBook. They get a temporary password and choose their own at first sign-in.</Empty>}
+        {!teachers.length && <Empty title="No teacher accounts yet">Add an account for each teacher who uses S·Attendance. They get a temporary password and choose their own at first sign-in.</Empty>}
       </div>
       <p className="faint xs">After the access-until date a teacher can still sign in, view and export, but cannot change anything until you extend it. Administrators have no limit.</p>
       <AiSettings />
@@ -167,7 +167,7 @@ function AccountForm({ a, features, isSelf, onClose, onSaved }: { a: Partial<Acc
 
 function TemporaryPassword({ email, password, isNew, onClose }: { email: string; password: string; isNew: boolean; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
-  const text = `KruBook: ${location.origin}\nEmail: ${email}\nTemporary password: ${password}\nYou will choose your own password when you sign in.`;
+  const text = `S·Attendance: ${location.origin}\nEmail: ${email}\nTemporary password: ${password}\nYou will choose your own password when you sign in.`;
   return (
     <Dialog title={isNew ? 'Account created' : 'Password reset'} onClose={onClose} footer={<><button className="btn" onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true)).catch(() => {})}>{copied ? 'Copied' : 'Copy sign-in details'}</button><button className="btn primary" onClick={onClose}>Done</button></>}>
       <p className="muted small">Send these to the teacher. The temporary password is shown only now.</p>

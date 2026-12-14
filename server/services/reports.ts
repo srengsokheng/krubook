@@ -173,7 +173,7 @@ export function buildCheckinReminders(db: DB, u: User, date: string, time: strin
     const link = checkinLink(db, u, r.id);
     return {
       key: `${u.id}:checkin:${r.id}`,
-      text: `${r.code} starts at ${r.start_time}${r.room ? ` in room ${r.room}` : ''} — ${whatToTeach(r, parts)}. ${link ? `Tap to check in:\n${link}` : 'Check in on the KruBook dashboard.'}`,
+      text: `${r.code} starts at ${r.start_time}${r.room ? ` in room ${r.room}` : ''} — ${whatToTeach(r, parts)}. ${link ? `Tap to check in:\n${link}` : 'Check in on the S·Attendance dashboard.'}`,
     };
   });
 }

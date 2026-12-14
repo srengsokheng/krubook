@@ -1,6 +1,6 @@
 {
-  "name": "KruBook",
-  "short_name": "KruBook",
+  "name": "S·Attendance",
+  "short_name": "S·Attendance",
   "description": "Teaching management: term plans, timetable, attendance, gradebook and pay.",
   "start_url": "/",
   "display": "standalone",

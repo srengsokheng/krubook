@@ -58,7 +58,7 @@ export async function gradebookXlsx(db: DB, u: User, classId: number): Promise<B
   const g = gradebook(db, u, classId);
   const m = classMeta(db, classId);
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'KruBook';
+  wb.creator = 'S·Attendance';
   const comps = g.config.components;
   const { ws } = sheetWithMeta(
     wb, 'Gradebook',

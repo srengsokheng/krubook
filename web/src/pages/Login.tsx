@@ -27,7 +27,7 @@ export function Login({ needsSetup, onSignedIn }: { needsSetup: boolean; onSigne
     <div className="login">
       <section className="login-art">
         <div className="ruled" />
-        <div className="brand-mark" style={{ fontSize: '1.1rem' }}>Kru<b style={{ color: 'var(--marker)' }}>Book</b> · សៀវភៅគ្រូ</div>
+        <div className="brand-mark" style={{ fontSize: '1.1rem' }}>S<b style={{ color: 'var(--marker)' }}>·</b>Attendance · ស៊ីតិក</div>
         <div className="big">The register,<br />the plan and<br />the gradebook. <span>One place.</span></div>
         <p style={{ maxWidth: 420, opacity: 0.75 }}>Term plans built from real dates, attendance marked in a tap, and totals that add up to 100 every time.</p>
       </section>

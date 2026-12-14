@@ -26,7 +26,7 @@ export function ChoosePassword({ me, onDone, onSignOut }: { me: Me; onDone: () =
     <div className="login">
       <section className="login-art">
         <div className="ruled" />
-        <div className="brand-mark" style={{ fontSize: '1.1rem' }}>Kru<b style={{ color: 'var(--marker)' }}>Book</b> · សៀវភៅគ្រូ</div>
+        <div className="brand-mark" style={{ fontSize: '1.1rem' }}>S<b style={{ color: 'var(--marker)' }}>·</b>Attendance · ស៊ីតិក</div>
         <div className="big">Welcome,<br />{me.name}.</div>
         <p style={{ maxWidth: 420, opacity: 0.75 }}>Your classes, roll calls, gradebooks and pay are yours alone. Nobody else, administrators included, can open them.</p>
       </section>

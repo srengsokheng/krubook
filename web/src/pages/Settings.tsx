@@ -178,7 +178,7 @@ export function Settings({ me }: { me: Me }) {
         </section>
         )}
       </div>
-      {confirmRestore && restore && <Confirm danger title="Replace all current data?" confirmLabel="Restore backup" body="Everything in KruBook is replaced by the backup. You will need to sign in again. The previous database file is kept on the server." onClose={() => setConfirmRestore(false)} onConfirm={() => run(() => api('/restore', { body: restore.file }), 'Backup restored').then((r) => { if (r) window.location.href = '/'; })} />}
+      {confirmRestore && restore && <Confirm danger title="Replace all current data?" confirmLabel="Restore backup" body="Everything in S·Attendance is replaced by the backup. You will need to sign in again. The previous database file is kept on the server." onClose={() => setConfirmRestore(false)} onConfirm={() => run(() => api('/restore', { body: restore.file }), 'Backup restored').then((r) => { if (r) window.location.href = '/'; })} />}
     </div>
   );
 }
@@ -235,7 +235,7 @@ function BackupStatus() {
 type ApiToken = { id: number; name: string; ending: string; createdAt: string; expiresAt: string; lastUsedAt: string | null; revokedAt: string | null; active: boolean };
 
 /**
- * Access tokens let a helper (a script, an assistant) use KruBook as you without your password.
+ * Access tokens let a helper (a script, an assistant) use S·Attendance as you without your password.
  * A token is shown once; it cannot change your password, make tokens, manage accounts or restore.
  */
 function TokensPanel() {
@@ -254,7 +254,7 @@ function TokensPanel() {
     <section className="panel">
       <div className="panel-head"><h2>Access tokens</h2><span className="faint small">{active.length} active</span></div>
       <div className="panel-body stack">
-        <p className="faint xs" style={{ margin: 0 }}>A token lets a helper, such as an AI assistant, work in KruBook as you without your password. It cannot change your password, create tokens, manage accounts or restore backups. Give it only to something you trust, and revoke it when the job is done.</p>
+        <p className="faint xs" style={{ margin: 0 }}>A token lets a helper, such as an AI assistant, work in S·Attendance as you without your password. It cannot change your password, create tokens, manage accounts or restore backups. Give it only to something you trust, and revoke it when the job is done.</p>
         {shown && (
           <Notice tone="ok">
             <div className="stack" style={{ gap: 6 }}>

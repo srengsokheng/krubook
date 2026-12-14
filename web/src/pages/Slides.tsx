@@ -4,7 +4,7 @@ import { Confirm, Empty, ErrorNote, Field, Icon, Loading, Menu, Notice, Pill, us
 import type { Me } from '../App.tsx';
 
 // Lesson slides from a book: keep a sample deck (the look and slide types of a course) and the
-// course book, choose the book pages for a lesson, and KruBook writes the lesson in the sample's
+// course book, choose the book pages for a lesson, and S·Attendance writes the lesson in the sample's
 // format with the AI an administrator chose (Claude or Gemini). The text can be checked and edited here before downloading PowerPoint.
 
 type SlideFile = { id: number; kind: 'sample' | 'book'; title: string; filename: string; size: number; pages?: number | null; lessons?: { no: number; title: string; from: number; to: number }[]; slideCount?: number | null; createdAt: string };
@@ -61,7 +61,7 @@ export function Slides({ me }: { me: Me }) {
       <div className="page-head">
         <div>
           <h1>Lesson slides</h1>
-          <p className="sub">Give KruBook a sample deck and the course book; it writes a new lesson from the book pages in the same format, ready to check and download as PowerPoint.</p>
+          <p className="sub">Give S·Attendance a sample deck and the course book; it writes a new lesson from the book pages in the same format, ready to check and download as PowerPoint.</p>
         </div>
       </div>
       {status.data && !status.data.ready && (

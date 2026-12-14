@@ -78,7 +78,7 @@ export function FilesTab({ cls }: { cls: any }) {
         );
       })}
 
-      {del && <Confirm title={`Delete “${del.title}”?`} body="The file is removed from KruBook. Keep a copy if you still need it." confirmLabel="Delete" danger onConfirm={() => run(() => api(`/files/${del.id}`, { method: 'DELETE' }), 'File deleted').then(reload)} onClose={() => setDel(null)} />}
+      {del && <Confirm title={`Delete “${del.title}”?`} body="The file is removed from S·Attendance. Keep a copy if you still need it." confirmLabel="Delete" danger onConfirm={() => run(() => api(`/files/${del.id}`, { method: 'DELETE' }), 'File deleted').then(reload)} onClose={() => setDel(null)} />}
       {rename && <Confirm title="Rename file" body={<Field label="Title"><input id="f-rename" value={rename.title} onChange={(e) => setRename({ ...rename, title: e.target.value })} /></Field>} confirmLabel="Save" onConfirm={() => run(() => api(`/files/${rename.id}`, { method: 'PUT', body: { title: rename.title } }), 'Renamed').then(reload)} onClose={() => setRename(null)} />}
     </div>
   );

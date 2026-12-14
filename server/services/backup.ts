@@ -46,7 +46,7 @@ export async function exportBackupXlsx(db: DB): Promise<Buffer> {
   const b = exportBackup(db);
   const wb = new ExcelJS.Workbook();
   const info = wb.addWorksheet('About');
-  info.addRows([['KruBook full backup'], ['Exported', b.exportedAt], ['Schema version', b.schemaVersion], ['Checksum (JSON)', b.checksum], ['Restore', 'Restore uses the JSON backup file. This workbook is a readable copy of every table.']]);
+  info.addRows([['S·Attendance full backup'], ['Exported', b.exportedAt], ['Schema version', b.schemaVersion], ['Checksum (JSON)', b.checksum], ['Restore', 'Restore uses the JSON backup file. This workbook is a readable copy of every table.']]);
   for (const t of BACKUP_TABLES) {
     const rows = b.tables[t].map((r) => (t === 'users' ? { ...r, password_hash: '(hidden)' } : t === 'class_files' || t === 'slide_files' ? { ...r, data: `(file, ${r.size} bytes)` } : r));
     const ws = wb.addWorksheet(t.slice(0, 31));
@@ -64,10 +64,10 @@ export async function exportBackupXlsx(db: DB): Promise<Buffer> {
  */
 export function loadBackup(input: unknown): { db: DB; counts: Record<string, number> } {
   const b = input as Backup;
-  if (!b || b.format !== 'krubook-backup' || typeof b.tables !== 'object') throw new AppError(422, 'This file is not a KruBook backup.');
+  if (!b || b.format !== 'krubook-backup' || typeof b.tables !== 'object') throw new AppError(422, 'This file is not a S·Attendance backup.');
   if (checksum(b.tables) !== b.checksum) throw new AppError(422, 'The backup checksum does not match its contents. The file is damaged or was edited.');
   const db = new DB(':memory:');
-  if (b.schemaVersion > db.schemaVersion) { db.close(); throw new AppError(422, `This backup comes from a newer version of KruBook (schema ${b.schemaVersion}).`); }
+  if (b.schemaVersion > db.schemaVersion) { db.close(); throw new AppError(422, `This backup comes from a newer version of S·Attendance (schema ${b.schemaVersion}).`); }
   try {
     db.tx(() => {
       const deferredConfigStatus: Array<[number, string]> = [];
