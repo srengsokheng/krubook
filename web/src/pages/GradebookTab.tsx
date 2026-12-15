@@ -183,7 +183,7 @@ export function GradebookTab({ cls }: { cls: any }) {
         <div className="row">
           <div className="search"><Icon name="search" /><input aria-label="Search students" placeholder="Search ID or name" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
           <div className="seg">
-            {(['all', 'missing', 'risk'] as const).map((f) => <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>{f === 'all' ? 'All' : f === 'missing' ? `Missing scores (${stats.missingCells})` : `At risk (${stats.atRisk})`}</button>)}
+            {(['all', 'missing', 'risk'] as const).map((f) => <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>{f === 'all' ? 'All' : f === 'missing' ? 'Missing scores' : 'At risk'}</button>)}
           </div>
           {!!groupRows?.length && (
             <select aria-label="Show group" value={group} onChange={(e) => setGroup(e.target.value)}>
@@ -205,7 +205,7 @@ export function GradebookTab({ cls }: { cls: any }) {
           ]} />
         </div>
       </div>
-      <p className="faint xs no-print">Enter or Tab to move · paste blocks from Excel · empty means not entered, 0 is a score.</p>
+      <p className="faint xs no-print">{stats.missingCells} missing scores · {stats.atRisk} at risk · Enter or Tab to move · paste blocks from Excel · empty means not entered, 0 is a score.</p>
 
       <div className="sheet-wrap">
         <table className="sheet" ref={tableRef}>
