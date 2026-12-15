@@ -76,6 +76,17 @@ describe('grading setup per course', () => {
     expect(off.body.config.status).toBe('draft');
   });
 
+  it('keeps the half a column was set to count towards', async () => {
+    const a = await newClass('SW33', web);
+    const c = await setup(a);
+    const body = { targetTotal: c.targetTotal, passMark: c.passMark, labelPass: c.labelPass, labelFail: c.labelFail, attendanceRule: c.attendanceRule,
+      components: c.components.map((x: any) => ({ ...x, half: x.key === 'lab_3' || x.key === 'lab3' ? 'midterm' : x.half })) };
+    expect((await call('PUT', `/classes/${a}/grade-config`, body)).status).toBe(200);
+    const saved = (await setup(a)).components;
+    expect(saved.find((x: any) => x.key === 'lab_3' || x.key === 'lab3').half).toBe('midterm');
+    expect(saved.find((x: any) => x.key === 'midterm').half).toBeNull();
+  });
+
   it('accepts attendance & activity above its maximum (extra activity points), but no other column', async () => {
     const a = await newClass('SW33', web);
     const st = db.run("INSERT INTO students (owner_id, student_code, name_latin) VALUES (1, 'S1', 'One')").id;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDays, formatDate, startOfWeek, weekday } from '../shared/dates.ts';
 import { findOverlaps, generatePlan, proposeReplan, standardTemplate, type Meeting, type SessionState } from '../shared/schedule.ts';
-import { attendanceScore, checkConfig, classStats, computeStudent, DEFAULT_ATTENDANCE_RULE, DEFAULT_COMPONENTS, parseScoreInput, scoreLimit, validateScore, type GradeConfig } from '../shared/grades.ts';
+import { attendanceScore, checkConfig, classStats, columnsByHalf, computeStudent, DEFAULT_ATTENDANCE_RULE, DEFAULT_COMPONENTS, halfOf, halfTotals, parseScoreInput, scoreLimit, validateScore, type GradeConfig } from '../shared/grades.ts';
 import { classProgress } from '../shared/progress.ts';
 import { resolveRate, sessionPay } from '../shared/pay.ts';
 
@@ -215,6 +215,25 @@ describe('gradebook', () => {
     expect(helped).toMatchObject({ total: 68, result: 'pass' });
     const best = computeStudent(cfg(), { 1: 5, 2: 5, 3: 5, 4: 5, 5: 20, 6: 40, 7: 25 }, null);
     expect(best.total).toBe(100);
+  });
+  it('splits columns into the midterm half and the final half, with a subtotal for each', () => {
+    const comps = [
+      { id: 1, key: 'lab_1', name: 'LAB 1', max: 5, kind: 'manual' as const, position: 1 },
+      { id: 2, key: 'lab_2', name: 'LAB 2', max: 5, kind: 'manual' as const, position: 2 },
+      { id: 3, key: 'lab_3', name: 'LAB 3', max: 5, kind: 'manual' as const, position: 3 },
+      { id: 4, key: 'lab_4', name: 'LAB 4', max: 5, kind: 'manual' as const, position: 4 },
+      { id: 5, key: 'midterm', name: 'Midterm', max: 25, kind: 'manual' as const, position: 5 },
+      { id: 6, key: 'attendance_midterm', name: 'Attendance (midterm)', max: 5, kind: 'manual' as const, position: 6 },
+      { id: 7, key: 'final_project', name: 'Final project', max: 40, kind: 'manual' as const, position: 7 },
+      { id: 8, key: 'attendance_activity', name: 'Attendance & activity', max: 10, kind: 'attendance' as const, position: 8 },
+    ];
+    expect(comps.map((c) => halfOf(c))).toEqual(['midterm', 'midterm', 'final', 'final', 'midterm', 'midterm', 'final', 'final']);
+    expect(columnsByHalf(comps).midterm.map((c) => c.name)).toEqual(['LAB 1', 'LAB 2', 'Midterm', 'Attendance (midterm)']);
+    expect(halfTotals(comps, {})).toEqual({ midterm: { total: 0, max: 40 }, final: { total: 0, max: 60 } });
+    expect(halfTotals(comps, { 1: 5, 2: 4.5, 5: 22, 6: 5, 3: 5 })).toEqual({ midterm: { total: 36.5, max: 40 }, final: { total: 5, max: 60 } });
+    // Set by hand in the grading setup, a column counts where the teacher put it.
+    expect(halfOf({ name: 'Quiz', half: 'final' })).toBe('final');
+    expect(halfOf({ name: 'Quiz' })).toBeNull();
   });
   it('treats an entered attendance value as a manual override', () => {
     const r = computeStudent(cfg(), { 7: 18 }, 12);

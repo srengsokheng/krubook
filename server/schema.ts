@@ -717,4 +717,8 @@ CREATE TRIGGER components_max_not_below_scores BEFORE UPDATE OF max_score ON gra
 WHEN NEW.kind <> 'attendance' AND EXISTS (SELECT 1 FROM scores WHERE component_id = NEW.id AND value > NEW.max_score)
 BEGIN SELECT RAISE(ABORT, 'MAX_BELOW_EXISTING_SCORES'); END;
 `,
+  /* 14: which half of the course a grade column counts towards (midterm / final), for subtotals.
+     Empty means it is worked out from the column's name. */ `
+ALTER TABLE grade_components ADD COLUMN half TEXT CHECK (half IS NULL OR half IN ('midterm','final'));
+`,
 ];

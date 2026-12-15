@@ -1,3 +1,4 @@
+import { columnsByHalf, halfOf, halfTotals } from '../../shared/grades.ts';
 import { randomBytes } from 'node:crypto';
 import { AppError, type DB, type Row } from '../db.ts';
 import type { User } from '../auth.ts';
@@ -55,13 +56,19 @@ export function publicScores(db: DB, token: string) {
   const teacher: User = { id: cls.uid, email: cls.email, name: cls.teacher, role: cls.role };
   const gb = gradebook(db, teacher, cls.id);
   db.run("UPDATE score_shares SET views = views + 1, last_viewed_at = datetime('now') WHERE id = ?", s.id);
-  const columns = gb.config.components.map((c) => ({ id: c.id, name: c.name, max: c.max }));
+  // Midterm columns first, then final columns, so the page can show a subtotal after each half.
+  const groups = columnsByHalf(gb.config.components);
+  const split = groups.midterm.length > 0 && groups.final.length > 0;
+  const ordered = split ? [...groups.midterm, ...groups.final, ...groups.other] : gb.config.components;
+  const columns = ordered.map((c) => ({ id: c.id, name: c.name, max: c.max, half: split ? halfOf(c) : null }));
+  const halfMax = halfTotals(gb.config.components, {});
   const rows = gb.rows
     .filter((r: any) => r.enrollmentStatus === 'active' || r.enrollmentStatus === 'completed')
     .map((r: any) => ({
       code: r.code,
       ...(s.show_names ? { nameKm: r.nameKm, nameLatin: r.nameLatin } : {}),
       values: columns.map((c) => r.values?.[c.id] ?? null),
+      ...(split ? { halves: halfTotals(gb.config.components, r.values ?? {}) } : {}),
       total: r.total,
       result: r.complete && gb.check.valid ? r.result : null,
       label: r.complete && gb.check.valid ? r.label : '',
@@ -69,6 +76,6 @@ export function publicScores(db: DB, token: string) {
   return {
     classCode: cls.code, course: cls.course_name, teacher: cls.teacher, showNames: !!s.show_names,
     targetTotal: gb.config.targetTotal, passMark: gb.config.passMark,
-    columns, rows, expiresAt: s.expires_at, now: db.get("SELECT datetime('now') AS n")!.n,
+    columns, rows, halfMax: split ? { midterm: halfMax.midterm.max, final: halfMax.final.max } : null, expiresAt: s.expires_at, now: db.get("SELECT datetime('now') AS n")!.n,
   };
 }

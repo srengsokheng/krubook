@@ -1,12 +1,12 @@
 import { ShareScores } from '../ShareScores.tsx';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, download, isOfflineCopy, useApi } from '../api.ts';
 import { useI18n } from '../i18n.tsx';
 import { Dialog, ErrorNote, Field, Icon, Loading, Menu, Notice, Pill, fmt, useAction, useToast } from '../ui.tsx';
 import { enqueue, onApplied, pendingOps } from '../offline.ts';
 import { useSync } from '../SyncStatus.tsx';
-import { checkConfig, classStats, computeStudent, parseScoreInput, scoreLimit, validateScore, type GradeConfig } from '../../../shared/grades.ts';
+import { checkConfig, classStats, columnsByHalf, computeStudent, halfOf, halfTotals, parseScoreInput, scoreLimit, validateScore, type GradeConfig } from '../../../shared/grades.ts';
 
 type Cell = { value: number | null; version: number | null; pending?: boolean; error?: string };
 
@@ -58,7 +58,13 @@ export function GradebookTab({ cls }: { cls: any }) {
   useEffect(() => { if (sync?.failures.length) reload(); }, [sync?.failures.length, reload]);
 
   const config: GradeConfig | null = data ? data.config : null;
-  const comps = config?.components ?? [];
+  // Columns grouped by half: midterm columns, Midterm total, final columns, Final total, then any other.
+  const groups = columnsByHalf(config?.components ?? []);
+  const split = groups.midterm.length > 0 && groups.final.length > 0;
+  const comps = split ? [...groups.midterm, ...groups.final, ...groups.other] : (config?.components ?? []);
+  const halfAfter = new Map<number, 'midterm' | 'final'>(split ? [[groups.midterm.length - 1, 'midterm'], [groups.midterm.length + groups.final.length - 1, 'final']] : []);
+  const halfMax = split ? halfTotals(config!.components, {}) : null;
+  const halves = (r: any) => halfTotals(config!.components, r.values);
   const valid = data?.check.valid;
 
   // Totals are recalculated in the browser with the same shared rules the server uses.
@@ -81,7 +87,7 @@ export function GradebookTab({ cls }: { cls: any }) {
       const members = new Set((groupRows ?? []).filter((g) => String(g.group_id) === group).map((g) => g.enrollment_id));
       list = list.filter((r: any) => members.has(r.enrollmentId));
     }
-    const val = (r: any) => (sort.key === 'code' ? r.code : sort.key === 'km' ? r.nameKm ?? '' : sort.key === 'latin' ? r.nameLatin ?? '' : sort.key === 'total' ? r.total : r.values[+sort.key] ?? -1);
+    const val = (r: any) => (sort.key === 'code' ? r.code : sort.key === 'km' ? r.nameKm ?? '' : sort.key === 'latin' ? r.nameLatin ?? '' : sort.key === 'total' ? r.total : sort.key === 'midterm' || sort.key === 'final' ? halves(r)[sort.key].total : r.values[+sort.key] ?? -1);
     const collator = new Intl.Collator(sort.key === 'km' ? 'km' : 'en', { numeric: true });
     return [...list].sort((a, b) => {
       const ea = a.enrollmentStatus === 'active' || a.enrollmentStatus === 'completed' ? 0 : 1, eb = b.enrollmentStatus === 'active' || b.enrollmentStatus === 'completed' ? 0 : 1;
@@ -213,7 +219,12 @@ export function GradebookTab({ cls }: { cls: any }) {
             <tr>
               {th('code', t('Student ID'), 'sticky-1')}
               {th('km', <>{t('Khmer name')} · {t('Latin name')}</>, 'sticky-2')}
-              {comps.map((c) => <th key={c.id}><button className="btn ghost sm" style={{ height: 'auto', padding: 0, font: 'inherit', color: 'inherit', flexDirection: 'column' }} onClick={() => setSort({ key: String(c.id), dir: sort.key === String(c.id) ? (-sort.dir as 1 | -1) : -1 })}>{c.name}<span className="max">/{c.max}{c.kind === 'attendance' ? ' auto' : ''}</span></button></th>)}
+              {comps.map((c, ci) => (
+                <Fragment key={c.id}>
+                  <th><button className="btn ghost sm" style={{ height: 'auto', padding: 0, font: 'inherit', color: 'inherit', flexDirection: 'column' }} onClick={() => setSort({ key: String(c.id), dir: sort.key === String(c.id) ? (-sort.dir as 1 | -1) : -1 })}>{c.name}<span className="max">/{c.max}{c.kind === 'attendance' ? ' auto' : ''}</span></button></th>
+                  {halfAfter.has(ci) && th(halfAfter.get(ci)!, <>{halfAfter.get(ci) === 'midterm' ? 'Midterm total' : 'Final total'}<span className="max">/{fmt(halfMax![halfAfter.get(ci)!].max, 2)}</span></>, 'subtotal')}
+                </Fragment>
+              ))}
               {th('total', <>{t('Total')}<span className="max">/{config.targetTotal}</span></>)}
               <th>{t('Result')}</th>
             </tr>
@@ -231,8 +242,10 @@ export function GradebookTab({ cls }: { cls: any }) {
                     const isAtt = c.kind === 'attendance';
                     const shownValue = drafts[k] ?? (cell?.value ?? (isAtt && r.attendance?.score != null ? '' : '')).toString();
                     const missing = cell?.value == null && !(isAtt && r.attendance?.score != null);
+                    const sub = halfAfter.get(ci);
                     return (
-                      <td key={c.id} className={`cell ${missing ? 'missing' : ''} ${cell?.error ? 'invalid' : ''} ${cell?.pending ? 'pending' : ''}`} title={cell?.error ?? (isAtt ? `Calculated from attendance: ${r.attendance?.score ?? 'no sessions yet'}${cell?.value != null ? ' (overridden)' : ''}` : undefined)}>
+                      <Fragment key={c.id}>
+                      <td className={`cell ${missing ? 'missing' : ''} ${cell?.error ? 'invalid' : ''} ${cell?.pending ? 'pending' : ''}`} title={cell?.error ?? (isAtt ? `Calculated from attendance: ${r.attendance?.score ?? 'no sessions yet'}${cell?.value != null ? ' (overridden)' : ''}` : undefined)}>
                         <input
                           data-r={ri} data-c={ci} data-k={k}
                           inputMode="decimal"
@@ -247,6 +260,8 @@ export function GradebookTab({ cls }: { cls: any }) {
                           onPaste={(e) => onPaste(e, ri, ci)}
                         />
                       </td>
+                      {sub && <td className="total subtotal">{fmt(halves(r)[sub].total, 2)}</td>}
+                      </Fragment>
                     );
                   })}
                   <td className="total" title={r.missing.length ? `${r.missing.length} score(s) not entered yet` : undefined}>{fmt(r.total, 2)}{r.missing.length > 0 && <span className="faint" style={{ fontWeight: 400 }}> ·{r.missing.length}</span>}</td>
@@ -300,7 +315,7 @@ function ConfigEditor({ cls, data, onClose, onSaved }: { cls: any; data: any; on
       </div>
       <div className="table-wrap panel">
         <table className="table">
-          <thead><tr><th>Component</th><th className="num">Maximum</th><th>Source</th><th /></tr></thead>
+          <thead><tr><th>Component</th><th className="num">Maximum</th><th>Source</th><th>Counts towards</th><th /></tr></thead>
           <tbody>
             {comps.map((x, i) => (
               <tr key={x.id ?? `new${i}`}>
@@ -308,6 +323,13 @@ function ConfigEditor({ cls, data, onClose, onSaved }: { cls: any; data: any; on
                 <td style={{ width: 120 }}><input aria-label="Maximum" type="number" min={0} step="0.5" value={x.max} onChange={(e) => set(i, { max: e.target.value })} style={{ textAlign: 'right' }} className="mono" /></td>
                 <td style={{ width: 200 }}>
                   <select aria-label="Source" value={x.kind} onChange={(e) => set(i, { kind: e.target.value })}><option value="manual">Entered by hand</option><option value="attendance">Calculated from attendance</option></select>
+                </td>
+                <td style={{ width: 190 }}>
+                  <select aria-label="Counts towards" value={x.half ?? ''} onChange={(e) => set(i, { half: e.target.value || null })}>
+                    <option value="">Auto ({halfOf({ ...x, half: null }) === 'midterm' ? 'midterm' : halfOf({ ...x, half: null }) === 'final' ? 'final' : 'total only'})</option>
+                    <option value="midterm">Midterm half</option>
+                    <option value="final">Final half</option>
+                  </select>
                 </td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   <button className="btn sm ghost" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><Icon name="up" /></button>

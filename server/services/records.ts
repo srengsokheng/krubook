@@ -26,8 +26,8 @@ export function ensureConfig(db: DB, classId: number): Row {
     const id = db.run('INSERT INTO grade_configs (class_id, target_total, pass_mark, label_pass, label_fail, attendance_rule) VALUES (?,?,?,?,?,?)',
       classId, term.grade_target, usable ? model.pass_mark : 50, usable ? model.label_pass : 'ជាប់', usable ? model.label_fail : 'ធ្លាក់',
       usable ? model.attendance_rule : '{"lateCredit":0.5,"excused":"exclude"}').id;
-    const comps = usable ? modelComps.map((c) => ({ position: c.position, key: c.key, name: c.name, max: c.max_score, kind: c.kind })) : DEFAULT_COMPONENTS;
-    for (const c of comps) db.run('INSERT INTO grade_components (config_id, position, key, name, max_score, kind) VALUES (?,?,?,?,?,?)', id, c.position, c.key, c.name, c.max, c.kind);
+    const comps: Array<{ position: number; key: string; name: string; max: number; kind: string; half?: string | null }> = usable ? modelComps.map((c) => ({ position: c.position, key: c.key, name: c.name, max: c.max_score, kind: c.kind, half: c.half ?? null })) : DEFAULT_COMPONENTS;
+    for (const c of comps) db.run('INSERT INTO grade_components (config_id, position, key, name, max_score, kind, half) VALUES (?,?,?,?,?,?,?)', id, c.position, c.key, c.name, c.max, c.kind, c.half ?? null);
     if (term.grade_target === 100 || usable) db.run("UPDATE grade_configs SET status = 'active' WHERE id = ?", id);
     return db.get('SELECT * FROM grade_configs WHERE id = ?', id)!;
   });
@@ -35,7 +35,7 @@ export function ensureConfig(db: DB, classId: number): Row {
 
 export function loadConfig(db: DB, classId: number): { row: Row; config: GradeConfig } {
   const row = ensureConfig(db, classId);
-  const components = db.all('SELECT * FROM grade_components WHERE config_id = ? ORDER BY position, id', row.id).map((c) => ({ id: c.id, key: c.key, name: c.name, max: c.max_score, kind: c.kind, position: c.position }));
+  const components = db.all('SELECT * FROM grade_components WHERE config_id = ? ORDER BY position, id', row.id).map((c) => ({ id: c.id, key: c.key, name: c.name, max: c.max_score, kind: c.kind, position: c.position, half: c.half ?? null }));
   let rule: AttendanceRule = DEFAULT_ATTENDANCE_RULE;
   try { rule = { ...DEFAULT_ATTENDANCE_RULE, ...JSON.parse(row.attendance_rule) }; } catch { /* keep default */ }
   return { row, config: { targetTotal: row.target_total, passMark: row.pass_mark, labelPass: row.label_pass, labelFail: row.label_fail, components, attendanceRule: rule } };
@@ -47,7 +47,7 @@ export interface ConfigBody {
   labelPass: string;
   labelFail: string;
   attendanceRule?: AttendanceRule;
-  components: Array<{ id?: number; key?: string; name: string; max: number; kind?: 'manual' | 'attendance' }>;
+  components: Array<{ id?: number; key?: string; name: string; max: number; kind?: 'manual' | 'attendance'; half?: 'midterm' | 'final' | null }>;
 }
 
 export function saveConfig(db: DB, u: User, classId: number, body: ConfigBody) {
@@ -86,8 +86,9 @@ export function saveConfig(db: DB, u: User, classId: number, body: ConfigBody) {
       // Temporarily move keys aside so renames between components never collide.
       db.run("UPDATE grade_components SET key = '__' || id WHERE config_id = ?", row.id);
       for (const c of comps) {
-        if (c.id) db.run('UPDATE grade_components SET position=?, key=?, name=?, max_score=?, kind=? WHERE id=? AND config_id=?', c.position, c.key, c.name.trim(), c.max, c.kind, c.id, row.id);
-        else db.run('INSERT INTO grade_components (config_id, position, key, name, max_score, kind) VALUES (?,?,?,?,?,?)', row.id, c.position, c.key, c.name.trim(), c.max, c.kind);
+        const half = c.half === 'midterm' || c.half === 'final' ? c.half : null;
+        if (c.id) db.run('UPDATE grade_components SET position=?, key=?, name=?, max_score=?, kind=?, half=? WHERE id=? AND config_id=?', c.position, c.key, c.name.trim(), c.max, c.kind, half, c.id, row.id);
+        else db.run('INSERT INTO grade_components (config_id, position, key, name, max_score, kind, half) VALUES (?,?,?,?,?,?,?)', row.id, c.position, c.key, c.name.trim(), c.max, c.kind, half);
       }
       // A valid configuration that was in use stays in use; an invalid one stays a draft.
       if (row.status === 'active' && check.valid) db.run("UPDATE grade_configs SET status = 'active' WHERE id = ?", row.id);
@@ -121,7 +122,7 @@ export function applyConfigToCourse(db: DB, u: User, classId: number) {
       db.tx(() => {
         saveConfig(db, u, o.id, {
           targetTotal: config.targetTotal, passMark: config.passMark, labelPass: row.label_pass, labelFail: row.label_fail, attendanceRule: config.attendanceRule,
-          components: config.components.map((c) => ({ id: byKey.get(c.key), key: c.key, name: c.name, max: c.max, kind: c.kind })),
+          components: config.components.map((c) => ({ id: byKey.get(c.key), key: c.key, name: c.name, max: c.max, kind: c.kind, half: c.half ?? null })),
         });
         if (theirs.status === 'active' && checkConfig(config).valid) db.run("UPDATE grade_configs SET status = 'active' WHERE id = ?", theirs.id);
       });

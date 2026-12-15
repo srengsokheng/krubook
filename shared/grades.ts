@@ -1,5 +1,7 @@
 export type ComponentKind = 'manual' | 'attendance';
 
+export type Half = 'midterm' | 'final';
+
 export interface GradeComponent {
   id: number;
   key: string;
@@ -7,6 +9,46 @@ export interface GradeComponent {
   max: number;
   kind: ComponentKind;
   position: number;
+  /** Which half of the course the column counts towards; empty means it is worked out from the name. */
+  half?: Half | null;
+}
+
+/**
+ * The half a column belongs to: the one set in the grading setup, else from its name. LAB 1–2,
+ * Midterm and Attendance (midterm) are the midterm half; LAB 3–4, Final and the attendance column
+ * calculated from roll calls are the final half.
+ */
+export function halfOf(c: { key?: string; name: string; kind?: string; half?: Half | null }): Half | null {
+  if (c.half === 'midterm' || c.half === 'final') return c.half;
+  const s = `${c.key ?? ''} ${c.name}`.toLowerCase();
+  if (/mid-?term/.test(s)) return 'midterm';
+  if (/final/.test(s)) return 'final';
+  const lab = s.match(/lab\s*_?(\d+)/);
+  if (lab) return Number(lab[1]) <= 2 ? 'midterm' : 'final';
+  if (c.kind === 'attendance') return 'final';
+  return null;
+}
+
+export interface HalfTotals { midterm: { total: number; max: number }; final: { total: number; max: number } }
+
+/** Midterm-half and final-half subtotals of one student's values (missing marks count as 0). */
+export function halfTotals(components: GradeComponent[], values: Record<number, number | null | undefined>): HalfTotals {
+  const out: HalfTotals = { midterm: { total: 0, max: 0 }, final: { total: 0, max: 0 } };
+  for (const c of components) {
+    const h = halfOf(c);
+    if (!h) continue;
+    out[h].max += c.max;
+    out[h].total += values[c.id] ?? 0;
+  }
+  out.midterm.total = round2(out.midterm.total); out.final.total = round2(out.final.total);
+  out.midterm.max = round2(out.midterm.max); out.final.max = round2(out.final.max);
+  return out;
+}
+
+/** The columns in display order: the midterm half, then the final half, then any other column. */
+export function columnsByHalf<T extends { key?: string; name: string; kind?: string; half?: Half | null; position: number }>(components: T[]): { midterm: T[]; final: T[]; other: T[] } {
+  const sorted = [...components].sort((a, b) => a.position - b.position);
+  return { midterm: sorted.filter((c) => halfOf(c) === 'midterm'), final: sorted.filter((c) => halfOf(c) === 'final'), other: sorted.filter((c) => !halfOf(c)) };
 }
 
 export interface AttendanceRule {

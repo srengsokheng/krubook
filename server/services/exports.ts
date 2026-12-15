@@ -1,3 +1,4 @@
+import { columnsByHalf, halfTotals } from '../../shared/grades.ts';
 import ExcelJS from 'exceljs';
 import type { DB } from '../db.ts';
 import type { User } from '../auth.ts';
@@ -59,7 +60,17 @@ export async function gradebookXlsx(db: DB, u: User, classId: number): Promise<B
   const m = classMeta(db, classId);
   const wb = new ExcelJS.Workbook();
   wb.creator = 'S·Attendance';
-  const comps = g.config.components;
+  const groups = columnsByHalf(g.config.components);
+  const split = groups.midterm.length > 0 && groups.final.length > 0;
+  const comps = split ? [...groups.midterm, ...groups.final, ...groups.other] : g.config.components;
+  const halfMax = halfTotals(g.config.components, {});
+  const sub = (h: 'midterm' | 'final') => ({ header: `${h === 'midterm' ? 'Midterm' : 'Final'} total (/${halfMax[h].max})`, key: h, width: 14, style: { numFmt: '0.##' } });
+  const compCols = comps.flatMap((c, i) => {
+    const col = { header: `${c.name} (/${c.max})`, key: `c${c.id}`, width: 12, style: { numFmt: '0.##' } };
+    if (split && i === groups.midterm.length - 1) return [col, sub('midterm')];
+    if (split && i === groups.midterm.length + groups.final.length - 1) return [col, sub('final')];
+    return [col];
+  });
   const { ws } = sheetWithMeta(
     wb, 'Gradebook',
     [['Class', `${m.code}${m.name ? ` — ${m.name}` : ''}`], ['Course', `${m.course_code} ${m.course}`], ['Term', m.term], ['Grading', `${g.check.total}/${g.config.targetTotal}, pass mark ${g.config.passMark}${g.check.valid ? '' : ' — CONFIGURATION INVALID'}`], ['Exported', new Date().toISOString().slice(0, 16).replace('T', ' ')]],
@@ -68,7 +79,7 @@ export async function gradebookXlsx(db: DB, u: User, classId: number): Promise<B
       { header: 'Student ID', key: 'code', width: 14, style: { numFmt: '@' } },
       { header: 'Khmer name', key: 'km', width: 24 },
       { header: 'Latin name', key: 'latin', width: 24 },
-      ...comps.map((c) => ({ header: `${c.name} (/${c.max})`, key: `c${c.id}`, width: 12, style: { numFmt: '0.##' } })),
+      ...compCols,
       { header: `Total (/${g.config.targetTotal})`, key: 'total', width: 12, style: { numFmt: '0.##' } },
       { header: 'Result', key: 'result', width: 10 },
       { header: 'Missing', key: 'missing', width: 10 },
@@ -78,6 +89,7 @@ export async function gradebookXlsx(db: DB, u: User, classId: number): Promise<B
   g.rows.forEach((r, i) => {
     const values: Record<string, unknown> = { no: i + 1, code: r.code, km: r.nameKm ?? '', latin: r.nameLatin ?? '', total: r.total, result: r.label, missing: r.missing.length || '', enr: r.enrollmentStatus };
     for (const c of comps) values[`c${c.id}`] = r.values[c.id] ?? null;
+    if (split) { const h = halfTotals(g.config.components, r.values); values.midterm = h.midterm.total; values.final = h.final.total; }
     const row = addRow(ws, values);
     if (r.result === 'fail') row.getCell('result').font = { name: FONT, color: { argb: 'FFB42318' }, bold: true };
   });

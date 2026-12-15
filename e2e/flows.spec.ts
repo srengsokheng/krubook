@@ -256,6 +256,20 @@ test.describe('signed in', () => {
     await expect(page.locator('td.cell.invalid').first()).toBeVisible();
   });
 
+  test('gradebook: columns are grouped into the midterm half and the final half, each with its total', async ({ page }) => {
+    await page.goto('/classes/1/grades');
+    const heads = page.locator('table.sheet thead th');
+    await expect(heads.filter({ hasText: 'Midterm total' })).toHaveCount(1);
+    await expect(heads.filter({ hasText: 'Final total' })).toHaveCount(1);
+    const names = (await heads.allInnerTexts()).map((t) => t.split('\n')[0].trim());
+    // LAB 1, LAB 2 and Midterm come before the Midterm total; LAB 3 and LAB 4 after it.
+    expect(names.indexOf('Midterm total')).toBeGreaterThan(names.indexOf('Midterm'));
+    expect(names.indexOf('LAB 3')).toBeGreaterThan(names.indexOf('Midterm total'));
+    expect(names.indexOf('Final total')).toBeGreaterThan(names.indexOf('LAB 4'));
+    const row = page.locator('table.sheet tbody tr').first();
+    await expect(row.locator('td.subtotal')).toHaveCount(2);
+  });
+
   test('preferences follow the account to another device; tables default to 10 rows', async ({ page, browser }) => {
     await page.goto('/students');
     await expect(page.getByText(/^1–10 of/)).toBeVisible();

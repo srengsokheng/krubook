@@ -7,8 +7,9 @@ import { Icon } from '../ui.tsx';
 
 type Data = {
   classCode: string; course: string; teacher: string; showNames: boolean; targetTotal: number; passMark: number;
-  columns: Array<{ id: number; name: string; max: number }>;
-  rows: Array<{ code: string; nameKm?: string | null; nameLatin?: string | null; values: Array<number | null>; total: number; result: 'pass' | 'fail' | null; label: string }>;
+  columns: Array<{ id: number; name: string; max: number; half?: 'midterm' | 'final' | null }>;
+  rows: Array<{ code: string; nameKm?: string | null; nameLatin?: string | null; values: Array<number | null>; halves?: { midterm: { total: number }; final: { total: number } }; total: number; result: 'pass' | 'fail' | null; label: string }>;
+  halfMax?: { midterm: number; final: number } | null;
   expiresAt: string; now: string;
 };
 
@@ -63,6 +64,9 @@ export function PublicScores({ token }: { token: string }) {
     .sort((a, b) => label(a).localeCompare(label(b), 'en', { numeric: true }));
   // Only columns someone has a mark in; the others appear once the first mark is entered.
   const shown = data.columns.map((c, i) => ({ ...c, i })).filter((c) => data.rows.some((r) => r.values[c.i] != null));
+  // Half subtotals, once that half has any mark.
+  const subs = data.halfMax ? (['midterm', 'final'] as const).filter((h) => shown.some((c) => c.half === h)) : [];
+  const subName = (h: 'midterm' | 'final') => (h === 'midterm' ? 'Midterm total' : 'Final total');
   const result = (r: Data['rows'][number]) => r.result ? <span className={`pill ${r.result === 'pass' ? 'ok' : 'bad'}`}>{r.label}</span> : null;
   const ago = updated ? Math.max(0, Math.round((Date.now() - updated.getTime()) / 60000)) : null;
   return (
@@ -88,7 +92,7 @@ export function PublicScores({ token }: { token: string }) {
                 {result(r)}
               </summary>
               {shown.length ? (
-                <dl>{shown.map((c) => <div key={c.id}><dt>{c.name}</dt><dd className="mono">{fmt(r.values[c.i] ?? null)}<span className="faint">/{c.max}</span></dd></div>)}</dl>
+                <dl>{shown.map((c) => <div key={c.id}><dt>{c.name}</dt><dd className="mono">{fmt(r.values[c.i] ?? null)}<span className="faint">/{c.max}</span></dd></div>)}{subs.map((h) => <div key={h}><dt><b>{subName(h)}</b></dt><dd className="mono"><b>{fmt(r.halves?.[h].total ?? null)}</b><span className="faint">/{data.halfMax![h]}</span></dd></div>)}</dl>
               ) : <p className="faint xs" style={{ margin: '6px 0 0' }}>No marks yet.</p>}
             </details>
           </li>
@@ -101,6 +105,7 @@ export function PublicScores({ token }: { token: string }) {
             <tr>
               <th>{data.showNames ? 'Name' : 'ID'}</th>
               {shown.map((c) => <th key={c.id} className="num">{c.name}<div className="faint xs">/{c.max}</div></th>)}
+              {subs.map((h) => <th key={h} className="num">{subName(h)}<div className="faint xs">/{data.halfMax![h]}</div></th>)}
               <th className="num">Total<div className="faint xs">/{data.targetTotal}</div></th>
               <th>Result</th>
             </tr>
@@ -110,11 +115,12 @@ export function PublicScores({ token }: { token: string }) {
               <tr key={r.code}>
                 <td className={data.showNames ? '' : 'mono'}>{label(r)}{data.showNames && r.nameKm && r.nameLatin && <div className="faint xs">{r.nameKm}</div>}</td>
                 {shown.map((c) => <td key={c.id} className="num mono">{fmt(r.values[c.i] ?? null)}</td>)}
+                {subs.map((h) => <td key={h} className="num mono"><b>{fmt(r.halves?.[h].total ?? null)}</b></td>)}
                 <td className="num mono"><b>{fmt(r.total)}</b></td>
                 <td>{result(r)}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={shown.length + 3} className="faint small">No one matches.</td></tr>}
+            {!rows.length && <tr><td colSpan={shown.length + subs.length + 3} className="faint small">No one matches.</td></tr>}
           </tbody>
         </table>
       </div>

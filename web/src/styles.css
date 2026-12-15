@@ -373,6 +373,8 @@ table.sheet { border-collapse: separate; border-spacing: 0; font-size: var(--fs-
 .sheet td.cell.conflict { background: var(--bad-soft); }
 .sheet td.cell.calc { color: var(--ink-2); text-align: right; padding: 0 8px; font-family: var(--font-data); background: var(--surface-2); }
 .sheet td.total { font: 700 var(--fs-sm) var(--font-data); text-align: right; padding: 0 10px; background: var(--surface-2); }
+.sheet td.subtotal { font-weight: 600; color: var(--ink-2); background: var(--accent-soft); }
+.sheet thead th.subtotal { background: var(--accent-soft); color: var(--ink); }
 .sheet td.res { padding: 0 8px; text-align: center; }
 .sheet tr.dim td { color: var(--ink-3); }
 .sheet tr.dim td.cell input { color: var(--ink-3); }
