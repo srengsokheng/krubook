@@ -178,18 +178,12 @@ export function GradebookTab({ cls }: { cls: any }) {
       )}
       {valid && data.config.status === 'draft' && <Notice tone="warn"><div className="row between"><span>The grading setup adds up to {data.check.total} but is still a draft.</span><button className="btn sm primary" onClick={() => api(`/classes/${cls.id}/grade-config/status`, { body: { status: 'active' } }).then(reload).catch((e) => toast(e.message, 'bad'))}>Activate</button></div></Notice>}
 
-      <div className="figures">
-        <div className="figure"><span className="eyebrow">{t('Average')}</span><span className="value">{fmt(stats.average, 1)}<small> / {config.targetTotal}</small></span><span className="faint xs">{stats.complete} of {stats.students} complete</span></div>
-        <div className="figure"><span className="eyebrow">{t('Pass rate')}</span><span className="value">{stats.passRate == null ? '—' : `${fmt(stats.passRate, 0)}%`}</span><span className="faint xs">pass mark {config.passMark}</span></div>
-        <div className="figure"><span className="eyebrow">At risk</span><span className="value">{stats.atRisk}</span><span className="faint xs">range {fmt(stats.highest, 1)}–{fmt(stats.lowest, 1)}</span></div>
-        <div className="figure"><span className="eyebrow">{t('Missing')} scores</span><span className="value">{stats.missingCells}</span></div>
-      </div>
 
       <div className="row between no-print">
         <div className="row">
           <div className="search"><Icon name="search" /><input aria-label="Search students" placeholder="Search ID or name" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
           <div className="seg">
-            {(['all', 'missing', 'risk'] as const).map((f) => <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>{f === 'all' ? 'All' : f === 'missing' ? 'Missing scores' : 'At risk'}</button>)}
+            {(['all', 'missing', 'risk'] as const).map((f) => <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>{f === 'all' ? 'All' : f === 'missing' ? `Missing scores (${stats.missingCells})` : `At risk (${stats.atRisk})`}</button>)}
           </div>
           {!!groupRows?.length && (
             <select aria-label="Show group" value={group} onChange={(e) => setGroup(e.target.value)}>
