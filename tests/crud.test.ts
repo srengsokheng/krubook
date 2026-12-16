@@ -55,6 +55,18 @@ describe('courses, lessons, parts and materials', () => {
     ok(await call('PUT', `/materials/${material}`, { status: 'ready' }));
     expect(ok(await call('GET', `/courses/${course}`)).lessons[0].materials[0].status).toBe('ready');
   });
+  it('moves a taught part to another lesson of the same course; its teaching records stay with it', async () => {
+    const rp = holder.db.get('SELECT rp.part_id, p.lesson_id, l.course_id FROM record_parts rp JOIN lesson_parts p ON p.id = rp.part_id JOIN lessons l ON l.id = p.lesson_id LIMIT 1')!;
+    const records = holder.db.get('SELECT COUNT(*) AS n FROM record_parts WHERE part_id = ?', rp.part_id)!.n;
+    const target = ok(await call('POST', `/courses/${rp.course_id}/lessons`, { title: 'New home' })).id;
+    ok(await call('PUT', `/parts/${rp.part_id}`, { lessonId: target, title: 'Moved part' }));
+    const moved = holder.db.get('SELECT lesson_id, title FROM lesson_parts WHERE id = ?', rp.part_id)!;
+    expect(moved).toEqual({ lesson_id: target, title: 'Moved part' });
+    expect(holder.db.get('SELECT COUNT(*) AS n FROM record_parts WHERE part_id = ?', rp.part_id)!.n).toBe(records);
+    // Not into another course's lesson.
+    expect((await call('PUT', `/parts/${rp.part_id}`, { lessonId: lesson })).status).toBe(422);
+    ok(await call('PUT', `/parts/${rp.part_id}`, { lessonId: rp.lesson_id }));
+  });
   it('validates input', async () => {
     expect((await call('POST', '/courses', { code: '', name: 'x' })).status).toBe(422);
     expect((await call('POST', '/courses', { code: 'NEW1', name: 'dup' })).status).toBe(409);

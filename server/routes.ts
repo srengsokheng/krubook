@@ -371,7 +371,20 @@ export function buildRouter(holder: DBHolder): Router {
   put('/parts/:id', (req, db, u) => {
     const p = ownPart(db, u, num(req.params.id, 'part'));
     const b = req.body;
-    db.run('UPDATE lesson_parts SET label=?, title=?, objectives=?, est_minutes=? WHERE id=?', str(b.label ?? p.label, 'Part label'), b.title === undefined ? p.title : optText(b.title, 'Part title', 300), b.objectives === undefined ? p.objectives : optText(b.objectives, 'Objectives'), b.estMinutes === undefined ? p.est_minutes : optMinutes(b.estMinutes), p.id);
+    db.tx(() => {
+      db.run('UPDATE lesson_parts SET label=?, title=?, objectives=?, est_minutes=? WHERE id=?', str(b.label ?? p.label, 'Part label'), b.title === undefined ? p.title : optText(b.title, 'Part title', 300), b.objectives === undefined ? p.objectives : optText(b.objectives, 'Objectives'), b.estMinutes === undefined ? p.est_minutes : optMinutes(b.estMinutes), p.id);
+      // Moving a part to another lesson of the same course keeps the part itself, so every class's
+      // teaching records and planned sessions still point at it.
+      if (b.lessonId !== undefined && Number(b.lessonId) !== p.lesson_id) {
+        const from = ownLesson(db, u, p.lesson_id);
+        const to = ownLesson(db, u, num(b.lessonId, 'lesson'));
+        if (to.course_id !== from.course_id) throw new AppError(422, 'A part can only move to another lesson of the same course.');
+        const pos = (db.get('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM lesson_parts WHERE lesson_id = ?', to.id) as Row).p;
+        db.run('UPDATE lesson_parts SET lesson_id = ?, position = ? WHERE id = ?', to.id, pos, p.id);
+        db.run('UPDATE materials SET lesson_id = ? WHERE part_id = ?', to.id, p.id);
+        db.audit(u.id, 'lesson_part', p.id, 'move', { lessonId: from.id }, { lessonId: to.id });
+      }
+    });
   });
   del('/parts/:id', (req, db, u) => {
     const p = ownPart(db, u, num(req.params.id, 'part'));
