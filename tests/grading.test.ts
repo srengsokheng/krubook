@@ -76,6 +76,42 @@ describe('grading setup per course', () => {
     expect(off.body.config.status).toBe('draft');
   });
 
+  it('with an attendance column in each half, each counts only its own half of the roll calls', async () => {
+    db.run("UPDATE terms SET midterm_start = '2026-12-14', midterm_end = '2026-12-19' WHERE id = ?", term);
+    const a = await newClass('SX30', web);
+    const st = db.run("INSERT INTO students (owner_id, student_code, name_latin) VALUES (1, 'S1', 'One')").id;
+    const e = db.run("INSERT INTO enrollments (student_id, class_id, enrolled_on) VALUES (?, ?, '2026-11-16')", st, a).id;
+    const c = await setup(a);
+    const att = c.components.find((x: any) => x.kind === 'attendance');
+    const body = { targetTotal: c.targetTotal, passMark: c.passMark, labelPass: c.labelPass, labelFail: c.labelFail, attendanceRule: c.attendanceRule,
+      components: [
+        ...c.components.filter((x: any) => x.kind !== 'attendance' && x.name !== 'Final project'),
+        { ...c.components.find((x: any) => x.name === 'Final project'), max: 40 },
+        { ...att, name: 'Attendance (midterm)', key: 'attendance_midterm', max: 10 },
+        { name: 'Attendance & activity', key: 'attendance_activity', max: 10, kind: 'attendance' },
+      ] };
+    const saved = await call('PUT', `/classes/${a}/grade-config`, body);
+    expect(saved.status).toBe(200);
+    expect(saved.body.check).toMatchObject({ valid: true, total: 100 });
+    // Two roll calls before the midterm ends (present, absent), one after it (present).
+    const roll = (date: string, status: string) => {
+      const s = db.run("INSERT INTO sessions (class_id, week, date, start_time, end_time, kind, activity, status, original_date) VALUES (?, 1, ?, '17:45', '18:45', 'lecture', 'lesson', 'completed', ?)", a, date, date).id;
+      db.run('INSERT INTO attendance (session_id, enrollment_id, status) VALUES (?, ?, ?)', s, e, status);
+    };
+    roll('2026-11-30', 'present'); roll('2026-12-01', 'absent'); roll('2026-12-21', 'present');
+    const gb = (await call('GET', `/classes/${a}/gradebook`)).body;
+    const comps = gb.config.components;
+    const mid = comps.find((x: any) => x.name === 'Attendance (midterm)').id, fin = comps.find((x: any) => x.name === 'Attendance & activity').id;
+    expect(gb.rows[0].values[mid]).toBe(5);    // 1 of 2 → half of 10
+    expect(gb.rows[0].values[fin]).toBe(10);   // 1 of 1
+    // The midterm one is capped at its maximum; the final one may go over.
+    const r = await call('POST', '/sync', { ops: [
+      { opId: 'm', type: 'score', enrollmentId: e, componentId: mid, value: 11, baseVersion: null },
+      { opId: 'f', type: 'score', enrollmentId: e, componentId: fin, value: 12, baseVersion: null },
+    ] });
+    expect(r.body.results.map((x: any) => x.status)).toEqual(['error', 'applied']);
+  });
+
   it('keeps the half a column was set to count towards', async () => {
     const a = await newClass('SW33', web);
     const c = await setup(a);

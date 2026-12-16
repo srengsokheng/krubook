@@ -97,7 +97,9 @@ export function checkConfig(cfg: Pick<GradeConfig, 'targetTotal' | 'passMark' | 
   }
   const keys = cfg.components.map((c) => c.key);
   if (new Set(keys).size !== keys.length) errors.push('Component keys must be unique.');
-  if (cfg.components.filter((c) => c.kind === 'attendance').length > 1) errors.push('Only one component can be calculated from attendance.');
+  // One column calculated from roll calls per half (midterm / final), or just one in all.
+  const calc = cfg.components.filter((c) => c.kind === 'attendance');
+  if (new Set(calc.map((c) => halfOf(c) ?? 'all')).size !== calc.length) errors.push('Only one component per half can be calculated from attendance.');
   if (total !== cfg.targetTotal) errors.push(`Maximum scores add up to ${total}, but the target total is ${cfg.targetTotal}. Adjust the maximums so they add up to ${cfg.targetTotal}.`);
   if (!(cfg.passMark > 0 && cfg.passMark <= cfg.targetTotal)) errors.push(`Pass mark must be between 0 and ${cfg.targetTotal}.`);
   return { total, valid: errors.length === 0, errors };
@@ -122,8 +124,8 @@ export function parseScoreInput(raw: string): { ok: true; value: number | null }
  * teacher can add activity points to help a student pass; the student's total still stops at the
  * class's target (normally 100). Every other column stops at its maximum.
  */
-export function scoreLimit(kind: string | undefined | null, max: number, targetTotal: number): number {
-  return kind === 'attendance' ? Math.max(max, targetTotal) : max;
+export function scoreLimit(kind: string | undefined | null, max: number, targetTotal: number, half?: Half | null): number {
+  return kind === 'attendance' && half !== 'midterm' ? Math.max(max, targetTotal) : max;
 }
 
 export function validateScore(value: number, max: number): string | null {
@@ -175,15 +177,16 @@ export interface StudentResult {
 
 /**
  * `scores` holds entered values per component id. For the attendance component, an entered value is
- * a manual override; otherwise the calculated attendance score is used.
+ * a manual override; otherwise the calculated attendance score is used. `attendance` is one score
+ * for every calculated column, or one per column id (midterm and final halves counted separately).
  */
-export function computeStudent(cfg: GradeConfig, scores: Record<number, number | null | undefined>, attendance: number | null): StudentResult {
+export function computeStudent(cfg: GradeConfig, scores: Record<number, number | null | undefined>, attendance: number | null | Record<number, number | null>): StudentResult {
   const values: Record<number, number | null> = {};
   const missing: number[] = [];
   let total = 0, gradedMax = 0;
   for (const c of cfg.components) {
     let v = scores[c.id];
-    if ((v === undefined || v === null) && c.kind === 'attendance') v = attendance;
+    if ((v === undefined || v === null) && c.kind === 'attendance') v = attendance !== null && typeof attendance === 'object' ? attendance[c.id] ?? null : attendance;
     values[c.id] = v ?? null;
     if (v === undefined || v === null) missing.push(c.id);
     else { total += v; gradedMax += c.max; }

@@ -2,7 +2,7 @@ import { AppError, translateDbError, type DB, type Row } from '../db.ts';
 import type { User } from '../auth.ts';
 import { ownClass, ownEnrollment, ownSession, today } from './access.ts';
 import {
-  attendanceScore, checkConfig, classStats, computeStudent, DEFAULT_ATTENDANCE_RULE, DEFAULT_COMPONENTS, scoreLimit, validateScore,
+  attendanceScore, checkConfig, classStats, computeStudent, DEFAULT_ATTENDANCE_RULE, DEFAULT_COMPONENTS, halfOf, scoreLimit, validateScore,
   type AttendanceMark, type AttendanceRule, type GradeConfig,
 } from '../../shared/grades.ts';
 
@@ -56,6 +56,7 @@ export function saveConfig(db: DB, u: User, classId: number, body: ConfigBody) {
   if (row.status === 'finalized') throw new AppError(409, 'This gradebook is finalized. Reopen it before changing the grading setup.');
   const rule = body.attendanceRule ?? before.attendanceRule;
   if (!(rule.lateCredit >= 0 && rule.lateCredit <= 1)) throw new AppError(422, 'Late credit must be between 0 and 1.');
+  if (!Array.isArray(body.components) || body.components.some((c) => !c || typeof c.name !== 'string')) throw new AppError(422, 'Every component needs a name.');
   const comps = body.components.map((c, i) => ({ ...c, key: (c.key || c.name).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `c${i + 1}`, kind: c.kind ?? 'manual', position: i + 1 }));
   const seen = new Set<string>();
   for (const c of comps) {
@@ -153,13 +154,15 @@ export function setConfigStatus(db: DB, u: User, classId: number, status: 'draft
 
 const inList = (ids: number[]) => (ids.length ? ids.map(Number).join(',') : '0');
 
-function attendanceMarks(db: DB, classId: number, enrollmentIds?: number[]): Map<number, AttendanceMark[]> {
+function attendanceMarks(db: DB, classId: number, enrollmentIds?: number[], window?: { upTo?: string; after?: string }): Map<number, AttendanceMark[]> {
   // Counted in SQL: one row per student and mark instead of one row per roll-call entry.
+  // `window` limits it to roll calls on or before `upTo`, or after `after` (one half of the course).
   const rows = db.all(
     `SELECT a.enrollment_id, a.status, COUNT(*) AS n FROM attendance a JOIN sessions s ON s.id = a.session_id
       WHERE s.class_id = ? AND s.status IN ('planned','completed') ${enrollmentIds ? `AND a.enrollment_id IN (${inList(enrollmentIds)})` : ''}
+        ${window?.upTo ? 'AND s.date <= ?' : ''} ${window?.after ? 'AND s.date > ?' : ''}
       GROUP BY a.enrollment_id, a.status`,
-    classId,
+    classId, ...(window?.upTo ? [window.upTo] : []), ...(window?.after ? [window.after] : []),
   );
   const m = new Map<number, AttendanceMark[]>();
   for (const r of rows) {
@@ -193,16 +196,23 @@ export function gradebook(db: DB, u: User, classId: number, only?: { enrollmentI
   const scores = new Map<number, Record<number, { value: number; version: number }>>();
   for (const s of scoreRows) scores.set(s.enrollment_id, { ...(scores.get(s.enrollment_id) ?? {}), [s.component_id]: { value: s.value, version: s.version } });
   const marks = attendanceMarks(db, classId, ids);
-  const attComp = config.components.find((c) => c.kind === 'attendance');
+  const attComps = config.components.filter((c) => c.kind === 'attendance');
+  const attComp = attComps[0];
+  // With a calculated column in each half, the midterm one counts roll calls up to the end of the
+  // term's midterm week and the final one counts those after it. Otherwise one column counts them all.
+  const midEnd = (db.get('SELECT midterm_end FROM terms WHERE id = ?', cls.term_id) as Row | undefined)?.midterm_end as string | undefined;
+  const splitAtt = !!midEnd && attComps.some((c) => halfOf(c) === 'midterm') && attComps.some((c) => halfOf(c) === 'final');
+  const marksFor = new Map(attComps.map((c) => [c.id, splitAtt ? attendanceMarks(db, classId, ids, halfOf(c) === 'midterm' ? { upTo: midEnd } : { after: midEnd }) : marks]));
 
   const rows = students.map((st) => {
     const sc = scores.get(st.enrollment_id) ?? {};
     const att = attComp ? attendanceScore(marks.get(st.enrollment_id) ?? [], attComp.max, config.attendanceRule) : null;
-    const result = computeStudent(config, Object.fromEntries(Object.entries(sc).map(([k, v]) => [k, v.value])), att?.score ?? null);
+    const attendanceByComp = Object.fromEntries(attComps.map((c) => [c.id, attendanceScore(marksFor.get(c.id)!.get(st.enrollment_id) ?? [], c.max, config.attendanceRule).score]));
+    const result = computeStudent(config, Object.fromEntries(Object.entries(sc).map(([k, v]) => [k, v.value])), attendanceByComp);
     const usable = check.valid;
     return {
       enrollmentId: st.enrollment_id, enrollmentStatus: st.enrollment_status, studentId: st.student_id, code: st.student_code, nameKm: st.name_km, nameLatin: st.name_latin, gender: st.gender,
-      scores: sc, attendance: att, ...result,
+      scores: sc, attendance: att, attendanceByComp, ...result,
       result: usable ? result.result : 'incomplete', label: usable ? result.label : '',
     };
   });
@@ -290,7 +300,7 @@ function applyScore(db: DB, u: User, op: Extract<SyncOp, { type: 'score' }>): Sy
   if (!comp || comp.class_id !== e.class_id) return { opId: op.opId, status: 'error', message: 'This grade column does not belong to the student’s class.' };
   if (comp.config_status === 'finalized') return { opId: op.opId, status: 'error', message: 'This gradebook is finalized.' };
   if (op.value !== null) {
-    const err = validateScore(op.value, scoreLimit(comp.kind, comp.max_score, comp.target_total));
+    const err = validateScore(op.value, scoreLimit(comp.kind, comp.max_score, comp.target_total, halfOf({ key: comp.key, name: comp.name, kind: comp.kind, half: comp.half })));
     if (err) return { opId: op.opId, status: 'error', message: `${comp.name}: ${err}` };
   }
   const cur = db.get('SELECT * FROM scores WHERE enrollment_id = ? AND component_id = ?', op.enrollmentId, op.componentId);

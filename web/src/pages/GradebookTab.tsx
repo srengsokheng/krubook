@@ -73,7 +73,7 @@ export function GradebookTab({ cls }: { cls: any }) {
     return data.rows.map((r: any) => {
       const scores: Record<number, number | null> = {};
       for (const c of comps) scores[c.id] = cells[`${r.enrollmentId}:${c.id}`]?.value ?? null;
-      const res = computeStudent(config, scores, r.attendance?.score ?? null);
+      const res = computeStudent(config, scores, r.attendanceByComp ?? r.attendance?.score ?? null);
       return { ...r, ...res, result: valid ? res.result : 'incomplete', label: valid ? res.label : '' };
     });
   }, [data, cells, config, comps, valid]);
@@ -111,7 +111,7 @@ export function GradebookTab({ cls }: { cls: any }) {
       const cur = cells[k];
       if (!parsed.ok) { next[k] = { ...cur, error: parsed.error }; continue; }
       if (parsed.value !== null) {
-        const err = validateScore(parsed.value, scoreLimit(comp.kind, comp.max, data.config.targetTotal));
+        const err = validateScore(parsed.value, scoreLimit(comp.kind, comp.max, data.config.targetTotal, halfOf(comp)));
         if (err) { next[k] = { ...cur, error: err }; continue; }
       }
       if (parsed.value === cur?.value && !cur?.error) continue;
@@ -234,19 +234,20 @@ export function GradebookTab({ cls }: { cls: any }) {
                     const k = `${r.enrollmentId}:${c.id}`;
                     const cell = cells[k];
                     const isAtt = c.kind === 'attendance';
-                    const shownValue = drafts[k] ?? (cell?.value ?? (isAtt && r.attendance?.score != null ? '' : '')).toString();
-                    const missing = cell?.value == null && !(isAtt && r.attendance?.score != null);
+                    const attScore = isAtt ? (r.attendanceByComp?.[c.id] ?? r.attendance?.score ?? null) : null;
+                    const shownValue = drafts[k] ?? (cell?.value ?? (isAtt && attScore != null ? '' : '')).toString();
+                    const missing = cell?.value == null && !(isAtt && attScore != null);
                     const sub = halfAfter.get(ci);
                     return (
                       <Fragment key={c.id}>
-                      <td className={`cell ${missing ? 'missing' : ''} ${cell?.error ? 'invalid' : ''} ${cell?.pending ? 'pending' : ''}`} title={cell?.error ?? (isAtt ? `Calculated from attendance: ${r.attendance?.score ?? 'no sessions yet'}${cell?.value != null ? ' (overridden)' : ''}` : undefined)}>
+                      <td className={`cell ${missing ? 'missing' : ''} ${cell?.error ? 'invalid' : ''} ${cell?.pending ? 'pending' : ''}`} title={cell?.error ?? (isAtt ? `Calculated from attendance: ${attScore ?? 'no sessions yet'}${cell?.value != null ? ' (overridden)' : ''}` : undefined)}>
                         <input
                           data-r={ri} data-c={ci} data-k={k}
                           inputMode="decimal"
                           aria-label={`${c.name} for ${r.code}`}
                           disabled={!editable}
                           value={shownValue}
-                          placeholder={isAtt && r.attendance?.score != null ? String(r.attendance.score) : ''}
+                          placeholder={isAtt && attScore != null ? String(attScore) : ''}
                           onFocus={(e) => { setFocusRow(ri); e.currentTarget.select(); }}
                           onChange={(e) => setDrafts((d) => ({ ...d, [k]: e.target.value }))}
                           onBlur={() => { if (drafts[k] !== undefined) commit([{ enrollmentId: r.enrollmentId, componentId: c.id, raw: drafts[k] }]); }}
