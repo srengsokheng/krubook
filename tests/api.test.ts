@@ -125,6 +125,20 @@ describe('scheduling', () => {
     expect((await api('POST', `/sessions/${future.id}/complete`, { parts: [] })).status).toBe(422);
   });
 
+  it('a planned session can change what it is for; lessons re-flow into it', async () => {
+    const id = cls('SY33').id;
+    const list = (await api('GET', `/classes/${id}/sessions`)).body;
+    const review = list.find((x: any) => x.status === 'planned' && x.activity === 'midterm_review');
+    const r = await api('PUT', `/sessions/${review.id}`, { activity: 'lesson', note: '' });
+    expect(r.status).toBe(200);
+    const after = (await api('GET', `/classes/${id}/sessions`)).body.find((x: any) => x.id === review.id);
+    expect(after).toMatchObject({ activity: 'lesson', note: null });
+    expect((await api('PUT', `/sessions/${review.id}`, { activity: 'party' })).status).toBe(422);
+    const exam = list.find((x: any) => x.status === 'planned' && x.activity === 'lesson' && x.date > review.date);
+    expect((await api('PUT', `/sessions/${exam.id}`, { activity: 'final' })).status).toBe(200);
+    expect((await api('GET', `/classes/${id}/sessions`)).body.find((x: any) => x.id === exam.id)).toMatchObject({ activity: 'final', kind: 'exam', part_id: null });
+  });
+
   it('finishing early updates progress and the next lesson', async () => {
     const id = cls('SY33').id;
     const before = (await api('GET', `/classes/${id}`)).summary;

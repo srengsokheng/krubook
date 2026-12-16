@@ -376,13 +376,23 @@ export function updateSession(db: DB, u: User, id: number, body: Row) {
   if (body.note !== undefined) set('note', body.note || null);
   if (body.checkpoint !== undefined) set('checkpoint', body.checkpoint || null);
   if (body.partId !== undefined) { set('part_id', body.partId); set('confirmed', 1); }
+  // What the session is for. A planned session can become a lesson, a review, a capstone or a
+  // buffer week; an exam is set with kind 'exam' plus activity 'midterm' or 'final'.
+  if (body.activity !== undefined) {
+    if (!['lesson', 'midterm_review', 'midterm', 'capstone', 'final_review', 'final', 'buffer'].includes(body.activity)) throw new AppError(422, 'Unknown session purpose.');
+    if (s.status !== 'planned') throw new AppError(409, 'Only a planned session can change what it is for.');
+    set('activity', body.activity);
+    if (body.activity !== 'lesson' && body.partId === undefined) set('part_id', null);
+    if (body.activity === 'midterm' || body.activity === 'final') { set('kind', 'exam'); set('kind_source', 'manual'); }
+    else if (s.kind === 'exam' && body.kind === undefined) { set('kind', 'lecture'); set('kind_source', 'auto'); }   // the re-plan then applies the class's lecture/practice rule
+  }
   if (!sets.length) return { proposal: null };
   if (body.version !== undefined && body.version !== s.version) throw new AppError(409, 'This session was changed elsewhere. Reload to see the latest version.');
   db.tx(() => {
     db.run(`UPDATE sessions SET ${sets.join(', ')}, version = version + 1, updated_at = datetime('now') WHERE id = ?`, ...vals, id);
     db.audit(u.id, 'session', id, 'update', s, body);
   });
-  const affectsPlan = body.kind !== undefined || body.partId !== undefined || body.holidayException !== undefined;
+  const affectsPlan = body.kind !== undefined || body.partId !== undefined || body.holidayException !== undefined || body.activity !== undefined;
   return { proposal: affectsPlan ? createProposal(db, u, s.class_id, `Session on ${s.date} edited`, s.date) : null };
 }
 
